@@ -667,15 +667,19 @@ export function useErpStore(isOnline: boolean) {
   const saveAccount = useCallback(
     (payload: Omit<Account, 'id' | 'companyId' | 'createdAt'> & { id?: string }) => {
       setDb((prev) => {
+        const previous = payload.id ? prev.accounts.find((a) => a.id === payload.id) : undefined;
         const accounts = payload.id
           ? prev.accounts.map((a) => (a.id === payload.id ? { ...a, ...payload } : a))
           : [
               ...prev.accounts,
               { ...payload, id: createId('acc'), companyId: prev.activeCompanyId, createdAt: new Date().toISOString() },
             ];
-        return appendAudit({ ...prev, accounts }, payload.id ? 'ACTUALIZAR' : 'CREAR', 'Cuenta', payload.name, payload.type);
+        const detail = previous
+          ? `${payload.type} · Saldo: ${previous.balance} → ${payload.balance}`
+          : `${payload.type} · Saldo inicial: ${payload.balance}`;
+        return appendAudit({ ...prev, accounts }, payload.id ? 'ACTUALIZAR' : 'CREAR', 'Cuenta', payload.name, detail);
       });
-      notify('Cuenta financiera guardada.');
+      notify(payload.id ? 'Saldo y cuenta actualizados.' : 'Cuenta financiera guardada.');
     },
     [notify, isOnline]
   );

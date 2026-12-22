@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import {
   Account,
   AccountType,
@@ -77,9 +77,12 @@ export function FinanceViews({
   const [txDesc, setTxDesc] = useState('');
 
   const [accOpen, setAccOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [accName, setAccName] = useState('');
   const [accType, setAccType] = useState<AccountType>('Banco');
+  const [accBankName, setAccBankName] = useState('');
   const [accBalance, setAccBalance] = useState('0');
+  const [accActive, setAccActive] = useState(true);
 
   const [rpOpen, setRpOpen] = useState(false);
   const [rpParty, setRpParty] = useState('');
@@ -121,9 +124,33 @@ export function FinanceViews({
 
   /* ---- CUENTAS ---- */
   if (mode === 'accounts') {
+    const openCreateAccount = () => {
+      setEditingAccount(null);
+      setAccName('');
+      setAccType('Banco');
+      setAccBankName('');
+      setAccBalance('0');
+      setAccActive(true);
+      setAccOpen(true);
+    };
+
+    const openEditAccount = (acc: Account) => {
+      setEditingAccount(acc);
+      setAccName(acc.name);
+      setAccType(acc.type);
+      setAccBankName(acc.bankName || '');
+      setAccBalance(String(acc.balance));
+      setAccActive(acc.active);
+      setAccOpen(true);
+    };
+
+    const parsedBalance = Number(accBalance);
+    const balanceValid = Number.isFinite(parsedBalance);
+    const balanceDiff = editingAccount && balanceValid ? parsedBalance - editingAccount.balance : 0;
+
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
           <div>
             <p className="text-sm font-semibold text-slate-900">Cuentas financieras</p>
             <p className="text-xs text-slate-500">
@@ -132,7 +159,7 @@ export function FinanceViews({
           </div>
           <button
             type="button"
-            onClick={() => setAccOpen(true)}
+            onClick={openCreateAccount}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E40AF]"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -143,8 +170,21 @@ export function FinanceViews({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {accounts.map((acc) => (
             <div key={acc.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-              <p className="text-xs text-slate-500">{acc.type}{acc.bankName ? ` · ${acc.bankName}` : ''}</p>
-              <p className="mt-1 font-display text-base font-semibold text-slate-900">{acc.name}</p>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500">{acc.type}{acc.bankName ? ` · ${acc.bankName}` : ''}</p>
+                  <p className="mt-1 truncate font-display text-base font-semibold text-slate-900">{acc.name}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openEditAccount(acc)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-[#1D4ED8]"
+                  title={`Editar ${acc.name}`}
+                >
+                  <Pencil className="h-3 w-3" />
+                  Editar
+                </button>
+              </div>
               <p className="mt-4 font-mono text-2xl font-semibold tabular-nums text-slate-900">
                 {formatCurrency(acc.balance, acc.currency)}
               </p>
@@ -153,50 +193,113 @@ export function FinanceViews({
           ))}
         </div>
 
-        <Modal open={accOpen} title="Crear cuenta financiera" onClose={() => setAccOpen(false)} size="sm">
+        <Modal
+          open={accOpen}
+          title={editingAccount ? `Editar ${editingAccount.name}` : 'Crear cuenta financiera'}
+          onClose={() => {
+            setAccOpen(false);
+            setEditingAccount(null);
+          }}
+          size="sm"
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (!accName.trim()) return;
               onSaveAccount({
+                ...(editingAccount ? { id: editingAccount.id } : {}),
                 name: accName.trim(),
                 type: accType,
-                currency: company.currency,
-                balance: Number(accBalance) || 0,
-                active: true,
+                bankName: accType === 'Banco' && accBankName.trim() ? accBankName.trim() : undefined,
+                currency: editingAccount?.currency || company.currency,
+                balance: Number.isFinite(parsedBalance) ? parsedBalance : 0,
+                active: editingAccount ? accActive : true,
               });
               setAccOpen(false);
+              setEditingAccount(null);
               setAccName('');
+              setAccBankName('');
               setAccBalance('0');
+              setAccActive(true);
             }}
             className="space-y-3 text-xs"
           >
-            <input
-              required
-              placeholder="Nombre de la cuenta (ej. Davivienda Principal)"
-              value={accName}
-              onChange={(e) => setAccName(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2"
-            />
-            <select
-              value={accType}
-              onChange={(e) => setAccType(e.target.value as AccountType)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2"
-            >
-              <option value="Caja">Caja</option>
-              <option value="Banco">Banco</option>
-              <option value="Nequi">Nequi</option>
-              <option value="Otro">Otro</option>
-            </select>
-            <input
-              type="number"
-              placeholder="Saldo inicial"
-              value={accBalance}
-              onChange={(e) => setAccBalance(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
-            />
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">Nombre de la cuenta</label>
+              <input
+                required
+                placeholder="Ej. Caja Principal o Davivienda"
+                value={accName}
+                onChange={(e) => setAccName(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#1D4ED8]"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">Tipo de cuenta</label>
+              <select
+                value={accType}
+                onChange={(e) => setAccType(e.target.value as AccountType)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 outline-none focus:border-[#1D4ED8]"
+              >
+                <option value="Caja">Caja</option>
+                <option value="Banco">Banco</option>
+                <option value="Nequi">Nequi</option>
+                <option value="Otro">Otro</option>
+              </select>
+            </div>
+
+            {accType === 'Banco' && (
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Banco (opcional)</label>
+                <input
+                  placeholder="Ej. Bancolombia, Davivienda"
+                  value={accBankName}
+                  onChange={(e) => setAccBankName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#1D4ED8]"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">
+                {editingAccount ? `Saldo actual (${editingAccount.currency})` : `Saldo inicial (${company.currency})`}
+              </label>
+              <input
+                type="number"
+                step="any"
+                required
+                placeholder="0"
+                value={accBalance}
+                onChange={(e) => setAccBalance(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm tabular-nums outline-none focus:border-[#1D4ED8]"
+              />
+              {editingAccount && (
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Saldo anterior: <span className="font-mono font-medium text-slate-700">{formatCurrency(editingAccount.balance, editingAccount.currency)}</span>
+                  {balanceValid && balanceDiff !== 0 && (
+                    <span className={`ml-2 font-mono font-semibold ${balanceDiff > 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                      ({balanceDiff > 0 ? '+' : ''}{formatCurrency(balanceDiff, editingAccount.currency)})
+                    </span>
+                  )}
+                </p>
+              )}
+            </div>
+
+            {editingAccount && (
+              <label className="flex items-center gap-2 pt-1 text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={accActive}
+                  onChange={(e) => setAccActive(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+                />
+                <span>Cuenta activa</span>
+              </label>
+            )}
+
             <button type="submit" className="w-full rounded-lg bg-[#1D4ED8] py-2 font-semibold text-white hover:bg-[#1E40AF]">
-              Guardar cuenta
+              {editingAccount ? 'Guardar cambios' : 'Guardar cuenta'}
             </button>
           </form>
         </Modal>
