@@ -33,7 +33,19 @@ export type ModuleId =
   | 'analysis_ai'
   | 'ai'
   | 'integrations'
-  | 'settings';
+  | 'settings'
+  | 'qr_surveys'
+  | 'audit_backups'
+  | 'branch_comparison'
+  | 'automations'
+  | 'profitability'
+  | 'budgets'
+  | 'staff_performance'
+  | 'tasks'
+  | 'crm'
+  | 'quotations'
+  | 'financial_calendar'
+  | 'business_goals';
 
 export type PeriodPreset =
   | 'today'
@@ -89,6 +101,10 @@ export interface Company {
   banks: string[];
   customPaymentMethods: string[];
   isDemoData: boolean;
+  loyaltyPointsPerAmount?: number;
+  loyaltyCurrencyUnit?: number;
+  loyaltyRewardThreshold?: number;
+  loyaltyRewardValue?: number;
   createdAt: string;
 }
 
@@ -148,6 +164,7 @@ export interface Product {
   stockByBranch: Record<string, number>;
   minStock: number;
   unit: string;
+  extraUnitCost?: number;
   active: boolean;
   createdAt: string;
 }
@@ -215,6 +232,8 @@ export interface Purchase {
   paymentMethod: PaymentMethodType;
   status: PurchaseStatus;
   inventoryReceived: boolean;
+  approvalStatus?: 'Pendiente de aprobación' | 'Aprobada' | 'Rechazada';
+  approvedBy?: string;
   notes: string;
   createdAt: string;
 }
@@ -228,6 +247,9 @@ export interface Customer {
   email: string;
   address: string;
   notes: string;
+  birthday?: string;
+  segment?: 'VIP' | 'Frecuente' | 'Ocasional' | 'Nuevo' | 'Inactivo';
+  pointsBalance?: number;
   active: boolean;
   createdAt: string;
 }
@@ -444,6 +466,8 @@ export interface CashRegister {
   status: 'Abierta' | 'Cerrada';
   openedAt: string;
   closedAt: string | null;
+  closingNotes?: string;
+  salesByMethod?: Record<string, number>;
   movements: CashMovement[];
 }
 
@@ -504,6 +528,8 @@ export interface AuditLog {
   entity: string;
   reference: string;
   detail: string;
+  beforeValue?: string;
+  afterValue?: string;
   createdAt: string;
 }
 
@@ -539,6 +565,222 @@ export interface SavedSimulation {
   createdAt: string;
 }
 
+export interface LoyaltyPointTransaction {
+  id: string;
+  companyId: string;
+  customerId: string;
+  customerName: string;
+  type: 'ACUMULACION' | 'CANJE' | 'AJUSTE';
+  points: number;
+  reason: string;
+  referenceId?: string;
+  userName: string;
+  createdAt: string;
+}
+
+export interface BackupSnapshotRecord {
+  id: string;
+  companyId: string;
+  kind: 'manual' | 'automatico';
+  status: 'Verificado' | 'Error';
+  sizeBytes: number;
+  recordCount: number;
+  note: string;
+  createdAt: string;
+  payloadJson?: string;
+}
+
+export type AutomationRuleType =
+  | 'low_stock'
+  | 'due_soon_arap'
+  | 'expense_limit'
+  | 'sales_drop'
+  | 'purchase_registered';
+
+export interface AutomationRule {
+  id: string;
+  companyId: string;
+  name: string;
+  type: AutomationRuleType;
+  threshold: number;
+  active: boolean;
+  createTask: boolean;
+  lastTriggeredAt?: string;
+  createdAt: string;
+}
+
+export interface AutomationEvent {
+  id: string;
+  companyId: string;
+  ruleId: string;
+  ruleName: string;
+  severity: 'info' | 'warning' | 'critical';
+  message: string;
+  createdAt: string;
+}
+
+export interface BudgetPlan {
+  id: string;
+  companyId: string;
+  period: string; // YYYY-MM
+  category: string;
+  kind: 'INGRESO_META' | 'GASTO_LIMITE' | 'COSTO_LIMITE';
+  limitAmount: number;
+  notes: string;
+  createdAt: string;
+}
+
+export interface SupplierEvaluation {
+  id: string;
+  companyId: string;
+  supplierId: string;
+  qualityScore: number;
+  deliveryScore: number;
+  priceScore: number;
+  notes: string;
+  updatedAt: string;
+}
+
+export interface SupplierPriceRecord {
+  id: string;
+  companyId: string;
+  supplierId: string;
+  productId: string;
+  productName: string;
+  unitCost: number;
+  recordedAt: string;
+}
+
+export type TaskStatus = 'Pendiente' | 'En proceso' | 'Completada' | 'Vencida';
+export type TaskPriority = 'Baja' | 'Media' | 'Alta';
+
+export interface BusinessTask {
+  id: string;
+  companyId: string;
+  branchId: string;
+  title: string;
+  description: string;
+  assigneeName: string;
+  assigneeId?: string;
+  dueDate: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+  source?: 'manual' | 'automatizacion';
+  attachmentNote?: string;
+  createdBy: string;
+  createdAt: string;
+  completedAt?: string;
+}
+
+export type CrmStage = 'Nuevo' | 'Contactado' | 'Propuesta' | 'Negociación' | 'Ganado' | 'Perdido';
+
+export interface CrmActivity {
+  id: string;
+  at: string;
+  note: string;
+  userName: string;
+}
+
+export interface CrmLead {
+  id: string;
+  companyId: string;
+  name: string;
+  companyName: string;
+  phone: string;
+  email: string;
+  source: string;
+  interest: string;
+  estimatedValue: number;
+  stage: CrmStage;
+  ownerName: string;
+  nextFollowUp?: string;
+  convertedCustomerId?: string;
+  activities: CrmActivity[];
+  createdAt: string;
+}
+
+export type QuotationStatus = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada';
+
+export interface QuotationItem {
+  productId: string;
+  productName: string;
+  sku: string;
+  quantity: number;
+  unitPrice: number;
+  unitCost: number;
+  discount: number;
+  total: number;
+}
+
+export interface Quotation {
+  id: string;
+  number: string;
+  companyId: string;
+  branchId: string;
+  customerId: string | null;
+  customerName: string;
+  items: QuotationItem[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  terms: string;
+  validUntil: string;
+  status: QuotationStatus;
+  convertedSaleId?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  companyId: string;
+  branchId: string;
+  title: string;
+  kind: 'COBRO' | 'PAGO' | 'GASTO_PROGRAMADO' | 'COMPRA_PREVISTA' | 'RECORDATORIO';
+  category: string;
+  amount: number;
+  date: string;
+  notes: string;
+  completed: boolean;
+  createdAt: string;
+}
+
+export type GoalMetric = 'ventas' | 'ingresos' | 'utilidad' | 'crecimiento';
+
+export interface BusinessGoal {
+  id: string;
+  companyId: string;
+  name: string;
+  metric: GoalMetric;
+  scope: 'empresa' | 'sucursal' | 'empleado';
+  branchId?: string;
+  employeeId?: string;
+  employeeName?: string;
+  periodStart: string;
+  periodEnd: string;
+  targetAmount: number;
+  notes: string;
+  createdAt: string;
+}
+
+export interface CustomerSurveyEntry {
+  id: string;
+  companyName: string;
+  branchName: string;
+  saleNumber: string;
+  rating: number;
+  serviceRating?: number;
+  qualityRating?: number;
+  speedRating?: number;
+  priceRating?: number;
+  tags: string[];
+  customerName: string;
+  customerEmail: string;
+  comment: string;
+  targetEmail: string;
+  createdAt: string;
+}
+
 export interface ErpDatabaseState {
   activeCompanyId: string;
   activeUserId: string;
@@ -567,5 +809,17 @@ export interface ErpDatabaseState {
   auditLogs: AuditLog[];
   aiMessagesByCompany: Record<string, AiConversationMessage[]>;
   savedSimulations?: SavedSimulation[];
+  loyaltyTransactions?: LoyaltyPointTransaction[];
+  backupHistory?: BackupSnapshotRecord[];
+  automationRules?: AutomationRule[];
+  automationEvents?: AutomationEvent[];
+  budgets?: BudgetPlan[];
+  supplierEvaluations?: SupplierEvaluation[];
+  supplierPrices?: SupplierPriceRecord[];
+  tasks?: BusinessTask[];
+  crmLeads?: CrmLead[];
+  quotations?: Quotation[];
+  calendarEvents?: CalendarEvent[];
+  businessGoals?: BusinessGoal[];
   offlineQueue: OfflineQueueItem[];
 }

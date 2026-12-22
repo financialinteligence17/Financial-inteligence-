@@ -260,8 +260,104 @@ export const MODULE_DESCRIPTIONS: Record<ModuleId, ModuleDescription> = {
     summary: 'Configuración general del negocio, empresas aisladas, logo, respaldos locales e instalación en Windows.',
     actions: [
       'Crear o cambiar entre múltiples empresas y subir el logo del negocio.',
-      'Exportar e importar respaldos JSON o restaurar datos de demostración.',
+      'Exportar e importar respaldos JSON o consultar copias verificadas.',
       'Instalar como app de escritorio o descargar archivos de ejecución y compilación para Windows.',
+    ],
+  },
+  qr_surveys: {
+    summary: 'Genera códigos QR personalizados por empresa o sucursal, revisa calificaciones de clientes e imprime informes PDF.',
+    actions: [
+      'Descargar o imprimir códigos QR listos para mostrador o recibos.',
+      'Analizar promedios de atención, calidad, velocidad, precios y experiencia general.',
+      'Filtrar comentarios por fecha o sucursal y exportar reporte PDF.',
+    ],
+  },
+  audit_backups: {
+    summary: 'Centro de trazabilidad con filtros avanzados de auditoría y copias de seguridad verificadas con restauración protegida.',
+    actions: [
+      'Filtrar operaciones por usuario, módulo, fecha y tipo de acción.',
+      'Generar respaldos manuales o automáticos y verificar su integridad.',
+      'Restaurar información con vista previa y doble confirmación.',
+    ],
+  },
+  branch_comparison: {
+    summary: 'Comparativa integral de ventas, gastos, costos, utilidad estimada, inventario y ranking entre todas las sedes.',
+    actions: [
+      'Evaluar el desempeño individual frente al consolidado de toda la empresa.',
+      'Identificar los productos más vendidos y existencias en cada sucursal.',
+      'Filtrar por rangos de fecha y comparar períodos.',
+    ],
+  },
+  automations: {
+    summary: 'Configura reglas automáticas para vigilar stock bajo, vencimientos, gastos altos, caídas de ventas y compras.',
+    actions: [
+      'Activar, desactivar o crear reglas con umbrales personalizados.',
+      'Ejecutar verificaciones y generar tareas o alertas automáticamente.',
+      'Consultar el historial real de eventos detectados.',
+    ],
+  },
+  profitability: {
+    summary: 'Calcula la ganancia neta y margen real por producto integrando costos de adquisición, costos adicionales y ventas.',
+    actions: [
+      'Identificar productos más rentables y artículos con margen bajo.',
+      'Ajustar costos adicionales por unidad sin duplicar movimientos.',
+      'Comparar ganancia acumulada entre productos.',
+    ],
+  },
+  budgets: {
+    summary: 'Define presupuestos mensuales de ingresos, gastos y costos por categoría y controla desviaciones reales.',
+    actions: [
+      'Crear límites de gasto y metas de ingreso por mes.',
+      'Visualizar el porcentaje ejecutado y alertas cuando te acercas al límite.',
+      'Consultar períodos anteriores para planear mejor.',
+    ],
+  },
+  staff_performance: {
+    summary: 'Analiza ventas, operaciones, productividad y cumplimiento de objetivos por empleado respetando permisos.',
+    actions: [
+      'Consultar ranking de vendedores y valor total facturado.',
+      'Filtrar resultados por período y sucursal.',
+      'Proteger cifras privadas frente a roles no autorizados.',
+    ],
+  },
+  tasks: {
+    summary: 'Organiza tareas y actividades del equipo con responsables, fechas límite, prioridades y estados.',
+    actions: [
+      'Crear y asignar tareas manuales o desde automatizaciones.',
+      'Seguimiento de estados: pendiente, en proceso, completada y vencida.',
+      'Visualizar carga de trabajo por empleado.',
+    ],
+  },
+  crm: {
+    summary: 'Gestiona oportunidades comerciales desde el primer contacto hasta convertir prospectos en clientes reales.',
+    actions: [
+      'Registrar prospectos con etapa, valor estimado y próximo seguimiento.',
+      'Mover oportunidades en el tablero visual de ventas y anotar conversaciones.',
+      'Convertir prospectos ganados directamente en clientes.',
+    ],
+  },
+  quotations: {
+    summary: 'Crea cotizaciones y propuestas comerciales profesionales descargables en PDF y convertibles en venta.',
+    actions: [
+      'Agregar productos, cantidades, descuentos y condiciones comerciales.',
+      'Controlar estados: borrador, enviada, aceptada y rechazada.',
+      'Convertir cotizaciones aceptadas en ventas sin duplicar registros.',
+    ],
+  },
+  financial_calendar: {
+    summary: 'Calendario visual de cobros, pagos, cuentas pendientes, gastos programados y compras previstas.',
+    actions: [
+      'Alternar entre vista mensual, semanal y diaria.',
+      'Detectar compromisos vencidos y próximos a vencer por sucursal.',
+      'Registrar recordatorios y eventos financieros.',
+    ],
+  },
+  business_goals: {
+    summary: 'Define metas de ventas, ingresos, utilidad o crecimiento por empresa, sucursal o empleado.',
+    actions: [
+      'Medir avance en tiempo real usando cifras reales del sistema.',
+      'Detectar metas en riesgo mediante indicadores y gráficos claros.',
+      'Revisar historial de objetivos cumplidos.',
     ],
   },
 };

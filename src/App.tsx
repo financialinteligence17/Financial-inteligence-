@@ -26,6 +26,13 @@ import { AiAssistantView } from './components/AiAssistantView';
 import { IntegrationsView } from './components/IntegrationsView';
 import { SettingsView } from './components/SettingsView';
 import { OnboardingModal } from './components/OnboardingModal';
+import { QrSurveysView } from './components/QrSurveysView';
+import { AuditBackupsView } from './components/AuditBackupsView';
+import { BranchComparisonView } from './components/BranchComparisonView';
+import { AutomationsView, BudgetsView, ProfitabilityView } from './components/EnterpriseIntelligenceView';
+import { StaffPerformanceView, TasksView } from './components/OperationsSuiteView';
+import { CrmView, QuotationsView } from './components/CommercialSuiteView';
+import { BusinessGoalsView, FinancialCalendarView } from './components/PlanningSuiteView';
 
 const ONBOARDING_KEY = 'fi_onboarding_done_v1';
 
@@ -107,6 +114,7 @@ export default function App() {
             customers={scoped.customers}
             accounts={scoped.accounts}
             cashRegisters={scoped.cashRegisters}
+            sales={scoped.sales}
             onRegisterSale={store.registerSale}
             onSavePending={store.createPendingSale}
             onOpenCash={store.openCashRegister}
@@ -205,8 +213,10 @@ export default function App() {
             products={scoped.products}
             accounts={scoped.accounts}
             purchases={scoped.purchases}
+            permissions={permissions}
             onCreatePurchase={store.createPurchase}
             onReceivePurchase={store.receivePurchase}
+            onSetPurchaseApproval={store.setPurchaseApproval}
           />
         );
       case 'suppliers':
@@ -215,7 +225,11 @@ export default function App() {
             suppliers={scoped.suppliers}
             purchases={scoped.purchases}
             company={activeCompany}
+            supplierEvaluations={scoped.supplierEvaluations}
+            supplierPrices={scoped.supplierPrices}
+            receivablesPayables={scoped.receivablesPayables}
             onSaveSupplier={store.saveSupplier}
+            onSaveEvaluation={store.saveSupplierEvaluation}
           />
         );
       case 'supplier_expenses':
@@ -262,7 +276,12 @@ export default function App() {
             company={activeCompany}
             customers={scoped.customers}
             sales={scoped.sales}
+            loyaltyTransactions={scoped.loyaltyTransactions}
             onSaveCustomer={store.saveCustomer}
+            onAdjustPoints={(customerId, type, points, reason) =>
+              store.adjustCustomerPoints({ customerId, type, points, reason })
+            }
+            onUpdateCompany={store.updateCompanySettings}
           />
         );
       case 'branches':
@@ -419,6 +438,143 @@ export default function App() {
             onCreateCompany={store.createCompany}
             onExportBackup={store.exportBackupJson}
             onImportBackup={store.importBackupJson}
+          />
+        );
+      case 'qr_surveys':
+        return (
+          <QrSurveysView
+            company={activeCompany}
+            branches={scoped.branches}
+            activeBranchId={db.activeBranchId}
+          />
+        );
+      case 'audit_backups':
+        return (
+          <AuditBackupsView
+            auditLogs={scoped.auditLogs}
+            backupHistory={scoped.backupHistory}
+            permissions={permissions}
+            onCreateBackup={store.createBackupSnapshot}
+            onRestoreBackup={store.restoreBackupSnapshot}
+            onDeleteBackup={store.deleteBackupSnapshot}
+            onExportJson={store.exportBackupJson}
+            onImportJson={store.importBackupJson}
+          />
+        );
+      case 'branch_comparison':
+        return (
+          <BranchComparisonView
+            company={activeCompany}
+            branches={scoped.branches}
+            sales={db.sales.filter((s) => s.companyId === activeCompany.id)}
+            transactions={db.transactions.filter((t) => t.companyId === activeCompany.id)}
+            products={scoped.products}
+          />
+        );
+      case 'automations':
+        return (
+          <AutomationsView
+            company={activeCompany}
+            rules={scoped.automationRules}
+            events={scoped.automationEvents}
+            onSaveRule={store.saveAutomationRule}
+            onToggleRule={store.toggleAutomationRule}
+            onDeleteRule={store.deleteAutomationRule}
+            onRunChecks={store.runAutomationChecks}
+          />
+        );
+      case 'profitability':
+        return (
+          <ProfitabilityView
+            company={activeCompany}
+            products={scoped.products}
+            sales={scoped.sales}
+            onSaveProduct={store.saveProduct}
+          />
+        );
+      case 'budgets':
+        return (
+          <BudgetsView
+            company={activeCompany}
+            budgets={scoped.budgets}
+            transactions={scoped.transactions}
+            sales={scoped.sales}
+            onSaveBudget={store.saveBudget}
+            onDeleteBudget={store.deleteBudget}
+          />
+        );
+      case 'staff_performance':
+        return (
+          <StaffPerformanceView
+            company={activeCompany}
+            branches={scoped.branches}
+            employees={scoped.employees}
+            sales={scoped.sales}
+            auditLogs={scoped.auditLogs}
+            permissions={permissions}
+          />
+        );
+      case 'tasks':
+        return (
+          <TasksView
+            branches={scoped.branches}
+            employees={scoped.employees}
+            tasks={scoped.tasks}
+            onSaveTask={store.saveTask}
+            onUpdateStatus={store.updateTaskStatus}
+            onDeleteTask={store.deleteTask}
+          />
+        );
+      case 'crm':
+        return (
+          <CrmView
+            company={activeCompany}
+            leads={scoped.crmLeads}
+            onSaveLead={store.saveCrmLead}
+            onMoveStage={store.moveCrmStage}
+            onAddActivity={store.addCrmActivity}
+            onConvertLead={store.convertLeadToCustomer}
+            onDeleteLead={store.deleteCrmLead}
+          />
+        );
+      case 'quotations':
+        return (
+          <QuotationsView
+            company={activeCompany}
+            branches={scoped.branches}
+            customers={scoped.customers}
+            products={scoped.products}
+            accounts={scoped.accounts}
+            quotations={scoped.quotations}
+            onSaveQuotation={store.saveQuotation}
+            onUpdateStatus={store.updateQuotationStatus}
+            onConvertToSale={store.convertQuotationToSale}
+            onDeleteQuotation={store.deleteQuotation}
+          />
+        );
+      case 'financial_calendar':
+        return (
+          <FinancialCalendarView
+            company={activeCompany}
+            branches={scoped.branches}
+            receivablesPayables={scoped.receivablesPayables}
+            events={scoped.calendarEvents}
+            onSaveEvent={store.saveCalendarEvent}
+            onToggleEvent={store.toggleCalendarEvent}
+            onDeleteEvent={store.deleteCalendarEvent}
+          />
+        );
+      case 'business_goals':
+        return (
+          <BusinessGoalsView
+            company={activeCompany}
+            branches={scoped.branches}
+            employees={scoped.employees}
+            sales={scoped.sales}
+            transactions={scoped.transactions}
+            goals={scoped.businessGoals}
+            onSaveGoal={store.saveBusinessGoal}
+            onDeleteGoal={store.deleteBusinessGoal}
           />
         );
     }

@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Check, Plus, Star, X } from 'lucide-react';
 import {
   Account,
   Branch,
   Company,
   FinancialTransaction,
   PaymentMethodType,
+  PermissionSet,
   Product,
   Purchase,
   PurchaseItem,
+  ReceivablePayable,
   Supplier,
+  SupplierEvaluation,
+  SupplierPriceRecord,
 } from '../types/erp';
-import { formatCurrency, formatDateTime, toIsoDateInput } from '../utils/format';
+import { formatCurrency, formatDateTime, formatShortDate, toIsoDateInput } from '../utils/format';
 import { Modal } from './Modal';
 
 /* ===================== COMPRAS ===================== */
@@ -22,6 +26,7 @@ interface PurchasesViewProps {
   products: Product[];
   accounts: Account[];
   purchases: Purchase[];
+  permissions?: PermissionSet;
   onCreatePurchase: (payload: {
     branchId: string;
     supplierId: string;
@@ -34,6 +39,7 @@ interface PurchasesViewProps {
     accountId?: string;
   }) => void;
   onReceivePurchase: (purchaseId: string) => void;
+  onSetPurchaseApproval?: (purchaseId: string, approvalStatus: 'Aprobada' | 'Rechazada') => void;
 }
 
 export function PurchasesView({
@@ -43,9 +49,12 @@ export function PurchasesView({
   products,
   accounts,
   purchases,
+  permissions,
   onCreatePurchase,
   onReceivePurchase,
+  onSetPurchaseApproval,
 }: PurchasesViewProps) {
+  const canApprove = Boolean(permissions?.manageUsers || permissions?.manageExpenses);
   const [open, setOpen] = useState(false);
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id || '');
   const [branchId, setBranchId] = useState(branches[0]?.id || '');
@@ -136,7 +145,12 @@ export function PurchasesView({
                       {branches.find((b) => b.id === p.branchId)?.name || 'Principal'}
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-700">
-                      {p.status} {!p.inventoryReceived ? '· Sin recibir' : ''}
+                      <p>{p.status} {!p.inventoryReceived ? '· Sin recibir' : ''}</p>
+                      {p.approvalStatus && (
+                        <p className={`text-[10px] font-semibold ${p.approvalStatus === 'Aprobada' ? 'text-emerald-700' : p.approvalStatus === 'Rechazada' ? 'text-red-700' : 'text-amber-700'}`}>
+                          OC: {p.approvalStatus}{p.approvedBy ? ` (${p.approvedBy})` : ''}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums">
                       {formatCurrency(p.amountPaid, company.currency)}
@@ -144,7 +158,27 @@ export function PurchasesView({
                     <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
                       {formatCurrency(p.total, company.currency)}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                      {onSetPurchaseApproval && canApprove && !p.approvalStatus && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onSetPurchaseApproval(p.id, 'Aprobada')}
+                            className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                            title="Aprobar orden de compra"
+                          >
+                            <Check className="h-3 w-3" /> Aprobar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSetPurchaseApproval(p.id, 'Rechazada')}
+                            className="inline-flex items-center gap-0.5 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-100"
+                            title="Rechazar orden de compra"
+                          >
+                            <X className="h-3 w-3" /> Rechazar
+                          </button>
+                        </>
+                      )}
                       {!p.inventoryReceived ? (
                         <button
                           type="button"
@@ -299,16 +333,31 @@ export function PurchasesView({
   );
 }
 
-/* ===================== PROVEEDORES ===================== */
+/* ===================== PROVEEDORES AVANZADOS ===================== */
 interface SuppliersViewProps {
   suppliers: Supplier[];
   purchases: Purchase[];
   company: Company;
+  supplierEvaluations?: SupplierEvaluation[];
+  supplierPrices?: SupplierPriceRecord[];
+  receivablesPayables?: ReceivablePayable[];
   onSaveSupplier: (payload: Omit<Supplier, 'id' | 'companyId' | 'createdAt'> & { id?: string }) => void;
+  onSaveEvaluation?: (payload: Omit<SupplierEvaluation, 'id' | 'companyId' | 'updatedAt'>) => void;
 }
 
-export function SuppliersView({ suppliers, purchases, company, onSaveSupplier }: SuppliersViewProps) {
+export function SuppliersView({
+  suppliers,
+  purchases,
+  company,
+  supplierEvaluations = [],
+  supplierPrices = [],
+  receivablesPayables = [],
+  onSaveSupplier,
+  onSaveEvaluation,
+}: SuppliersViewProps) {
   const [open, setOpen] = useState(false);
+  const [evalTarget, setEvalTarget] = useState<Supplier | null>(null);
+  const [evalForm, setEvalForm] = useState({ qualityScore: 4, deliveryScore: 4, priceScore: 4, notes: '' });
   const [form, setForm] = useState({
     name: '',
     identification: '',
@@ -329,7 +378,10 @@ export function SuppliersView({ suppliers, purchases, company, onSaveSupplier }:
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
-        <p className="text-sm font-semibold text-slate-900">Directorio de proveedores</p>
+        <div>
+          <p className="text-sm font-semibold text-slate-900">Gestión avanzada de proveedores</p>
+          <p className="text-xs text-slate-500">Evaluaciones, historial y comparación de precios, y cuentas por pagar vinculadas.</p>
+        </div>
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -341,42 +393,124 @@ export function SuppliersView({ suppliers, purchases, company, onSaveSupplier }:
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
-            <tr>
-              <th className="px-4 py-3 font-medium">Proveedor</th>
-              <th className="px-4 py-3 font-medium">Contacto</th>
-              <th className="px-4 py-3 font-medium">Teléfono / Correo</th>
-              <th className="px-4 py-3 text-right font-medium">Total comprado</th>
-              <th className="px-4 py-3 text-right font-medium">Saldo pendiente</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {suppliers.map((s) => {
-              const sPurchases = purchases.filter((p) => p.supplierId === s.id);
-              const total = sPurchases.reduce((sum, p) => sum + p.total, 0);
-              const paid = sPurchases.reduce((sum, p) => sum + p.amountPaid, 0);
-              return (
-                <tr key={s.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-slate-900">{s.name}</p>
-                    <p className="text-[11px] text-slate-500">{s.identification || '—'}</p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">{s.contactName || '—'}</td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {s.phone || '—'} · {s.email || '—'}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums">
-                    {formatCurrency(total, company.currency)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono font-medium tabular-nums text-amber-700">
-                    {formatCurrency(Math.max(0, total - paid), company.currency)}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">Proveedor</th>
+                <th className="px-4 py-3 font-medium">Contacto</th>
+                <th className="px-4 py-3 text-center font-medium">Evaluación</th>
+                <th className="px-4 py-3 text-right font-medium">Total comprado</th>
+                <th className="px-4 py-3 text-right font-medium">CXP / Vencimiento</th>
+                <th className="px-4 py-3 text-right font-medium">Acción</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {suppliers.map((s) => {
+                const sPurchases = purchases.filter((p) => p.supplierId === s.id);
+                const total = sPurchases.reduce((sum, p) => sum + p.total, 0);
+                const paid = sPurchases.reduce((sum, p) => sum + p.amountPaid, 0);
+                const cxpList = receivablesPayables.filter(
+                  (r) => r.kind === 'CXP' && r.thirdPartyId === s.id && r.status !== 'Pagada' && r.status !== 'Cancelada'
+                );
+                const nextDue = cxpList.sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]?.dueDate;
+                const ev = supplierEvaluations.find((e) => e.supplierId === s.id);
+                const avgScore = ev ? ((ev.qualityScore + ev.deliveryScore + ev.priceScore) / 3).toFixed(1) : null;
+
+                return (
+                  <tr key={s.id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-slate-900">{s.name}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {s.identification || '—'} · {sPurchases.length} compras
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      <p>{s.contactName || '—'}</p>
+                      <p className="text-[11px] text-slate-400">{s.phone || '—'} · {s.email || '—'}</p>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {avgScore ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-500" /> {avgScore} / 5
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">Sin evaluar</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums">
+                      {formatCurrency(total, company.currency)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono font-medium tabular-nums text-amber-700">
+                      <p>{formatCurrency(Math.max(0, total - paid), company.currency)}</p>
+                      {nextDue && <p className="text-[10px] text-slate-400">Vence: {nextDue}</p>}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {onSaveEvaluation && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEvalTarget(s);
+                            setEvalForm({
+                              qualityScore: ev?.qualityScore ?? 4,
+                              deliveryScore: ev?.deliveryScore ?? 4,
+                              priceScore: ev?.priceScore ?? 4,
+                              notes: ev?.notes ?? '',
+                            });
+                          }}
+                          className="font-medium text-blue-700 hover:underline"
+                        >
+                          Evaluar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Historial y comparación de precios por proveedor */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="border-b border-slate-100 px-4 py-3 text-xs font-semibold text-slate-700">
+          Historial de precios registrados ({supplierPrices.length})
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-4 py-2 font-medium">Fecha</th>
+                <th className="px-4 py-2 font-medium">Producto</th>
+                <th className="px-4 py-2 font-medium">Proveedor</th>
+                <th className="px-4 py-2 text-right font-medium">Costo unitario</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {supplierPrices.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
+                    El historial de precios se llena automáticamente al registrar compras.
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              ) : (
+                supplierPrices.slice(0, 20).map((sp) => (
+                  <tr key={sp.id}>
+                    <td className="px-4 py-2 font-mono text-slate-500">{formatShortDate(sp.recordedAt)}</td>
+                    <td className="px-4 py-2 font-medium text-slate-900">{sp.productName}</td>
+                    <td className="px-4 py-2 text-slate-600">
+                      {suppliers.find((s) => s.id === sp.supplierId)?.name || 'Proveedor'}
+                    </td>
+                    <td className="px-4 py-2 text-right font-mono font-semibold text-slate-900">
+                      {formatCurrency(sp.unitCost, company.currency)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <Modal open={open} title="Nuevo proveedor" onClose={() => setOpen(false)}>
@@ -426,6 +560,40 @@ export function SuppliersView({ suppliers, purchases, company, onSaveSupplier }:
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(evalTarget)}
+        title={`Evaluar: ${evalTarget?.name || ''}`}
+        subtitle="Califica del 1 al 5 el desempeño del proveedor."
+        onClose={() => setEvalTarget(null)}
+        size="sm"
+      >
+        {evalTarget && onSaveEvaluation && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSaveEvaluation({ supplierId: evalTarget.id, ...evalForm });
+              setEvalTarget(null);
+            }}
+            className="space-y-3 text-xs"
+          >
+            <div>
+              <label className="font-medium text-slate-700">Calidad del producto ({evalForm.qualityScore}/5)</label>
+              <input type="range" min={1} max={5} value={evalForm.qualityScore} onChange={(e) => setEvalForm({ ...evalForm, qualityScore: Number(e.target.value) })} className="mt-1 w-full" />
+            </div>
+            <div>
+              <label className="font-medium text-slate-700">Puntualidad en entrega ({evalForm.deliveryScore}/5)</label>
+              <input type="range" min={1} max={5} value={evalForm.deliveryScore} onChange={(e) => setEvalForm({ ...evalForm, deliveryScore: Number(e.target.value) })} className="mt-1 w-full" />
+            </div>
+            <div>
+              <label className="font-medium text-slate-700">Competitividad de precios ({evalForm.priceScore}/5)</label>
+              <input type="range" min={1} max={5} value={evalForm.priceScore} onChange={(e) => setEvalForm({ ...evalForm, priceScore: Number(e.target.value) })} className="mt-1 w-full" />
+            </div>
+            <textarea rows={2} placeholder="Observaciones" value={evalForm.notes} onChange={(e) => setEvalForm({ ...evalForm, notes: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
+            <button type="submit" className="w-full rounded-lg bg-[#1D4ED8] py-2 font-semibold text-white hover:bg-[#1E40AF]">Guardar evaluación</button>
+          </form>
+        )}
       </Modal>
     </div>
   );

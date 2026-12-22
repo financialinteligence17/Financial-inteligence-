@@ -236,6 +236,7 @@ export function ReportsView({
   permissions,
 }: ReportsViewProps) {
   const [reportType, setReportType] = useState<'sales' | 'inventory' | 'transactions' | 'purchases' | 'customers' | 'employees'>('sales');
+  const [periodMode, setPeriodMode] = useState<'all' | 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'annual'>('monthly');
 
   if (!permissions.viewReports) {
     return (
@@ -245,13 +246,43 @@ export function ReportsView({
     );
   }
 
+  const periodDays =
+    periodMode === 'daily' ? 1 : periodMode === 'weekly' ? 7 : periodMode === 'monthly' ? 30 : periodMode === 'quarterly' ? 90 : periodMode === 'annual' ? 365 : 0;
+
+  const inCurrent = (iso: string) => {
+    if (!periodDays) return true;
+    const ms = new Date(iso).getTime();
+    return Date.now() - ms <= periodDays * 86400000;
+  };
+  const inPrev = (iso: string) => {
+    if (!periodDays) return false;
+    const age = Date.now() - new Date(iso).getTime();
+    return age > periodDays * 86400000 && age <= periodDays * 2 * 86400000;
+  };
+
+  const summary = useMemo(() => {
+    const curSales = sales.filter((s) => s.status !== 'Cancelada' && inCurrent(s.createdAt));
+    const prevSales = sales.filter((s) => s.status !== 'Cancelada' && inPrev(s.createdAt));
+    const curTx = transactions.filter((t) => inCurrent(t.createdAt));
+    const revenue = curSales.reduce((s, r) => s + r.total, 0);
+    const prevRevenue = prevSales.reduce((s, r) => s + r.total, 0);
+    const expenses = curTx.filter((t) => t.kind === 'GASTO').reduce((s, t) => s + t.amount, 0);
+    const costs = curTx.filter((t) => t.kind === 'COSTO').reduce((s, t) => s + t.amount, 0);
+    const income = curTx.filter((t) => t.kind === 'INGRESO').reduce((s, t) => s + t.amount, 0);
+    const profit = income - expenses - costs;
+    const deltaPct = prevRevenue > 0 ? ((revenue - prevRevenue) / prevRevenue) * 100 : null;
+    return { revenue, prevRevenue, expenses, costs, income, profit, deltaPct, count: curSales.length };
+  }, [sales, transactions, periodDays]);
+
   const dataset = useMemo(() => {
     switch (reportType) {
       case 'sales':
         return {
           title: 'Reporte de ventas',
           headers: ['Número', 'Fecha', 'Cliente', 'Vendedor', 'Canal', 'Estado', 'Pagado', 'Total'],
-          rows: sales.map((s) => [s.number, s.createdAt.slice(0, 10), s.customerName, s.sellerName, s.channel, s.status, s.amountPaid, s.total]),
+          rows: sales
+            .filter((s) => inCurrent(s.createdAt))
+            .map((s) => [s.number, s.createdAt.slice(0, 10), s.customerName, s.sellerName, s.channel, s.status, s.amountPaid, s.total]),
         };
       case 'inventory':
         return {
@@ -263,13 +294,17 @@ export function ReportsView({
         return {
           title: 'Reporte financiero (Ingresos, Gastos y Costos)',
           headers: ['Fecha', 'Tipo', 'Categoría', 'Concepto', 'Cuenta', 'Método', 'Valor'],
-          rows: transactions.map((t) => [t.date, t.kind, t.category, t.concept, t.accountName, t.paymentMethod, t.amount]),
+          rows: transactions
+            .filter((t) => inCurrent(t.createdAt))
+            .map((t) => [t.date, t.kind, t.category, t.concept, t.accountName, t.paymentMethod, t.amount]),
         };
       case 'purchases':
         return {
           title: 'Reporte de compras',
           headers: ['Número', 'Fecha', 'Proveedor', 'Estado', 'Pagado', 'Total'],
-          rows: purchases.map((p) => [p.number, p.createdAt.slice(0, 10), p.supplierName, p.status, p.amountPaid, p.total]),
+          rows: purchases
+            .filter((p) => inCurrent(p.createdAt))
+            .map((p) => [p.number, p.createdAt.slice(0, 10), p.supplierName, p.status, p.amountPaid, p.total]),
         };
       case 'customers':
         return {
@@ -284,28 +319,72 @@ export function ReportsView({
           rows: employeeExpenses.map((e) => [e.employeeName, e.concept, e.period, e.date, e.status, e.amountPaid, e.amount]),
         };
     }
-  }, [reportType, sales, products, transactions, purchases, customers, employeeExpenses, activeBranchId]);
+  }, [reportType, sales, products, transactions, purchases, customers, employeeExpenses, activeBranchId, periodDays]);
 
   return (
     <div className="space-y-4">
+      <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] text-slate-500">Ventas ({summary.count})</p>
+          <p className="mt-1 font-mono text-base font-semibold text-slate-900">{formatCurrency(summary.revenue, company.currency)}</p>
+          {summary.deltaPct !== null && (
+            <p className={`text-[10px] font-medium ${summary.deltaPct >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
+              {summary.deltaPct >= 0 ? '+' : ''}{summary.deltaPct.toFixed(1)}% vs período ant.
+            </p>
+          )}
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] text-slate-500">Ingresos</p>
+          <p className="mt-1 font-mono text-base font-semibold text-emerald-700">{formatCurrency(summary.income, company.currency)}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] text-slate-500">Gastos</p>
+          <p className="mt-1 font-mono text-base font-semibold text-slate-900">{formatCurrency(summary.expenses, company.currency)}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] text-slate-500">Costos</p>
+          <p className="mt-1 font-mono text-base font-semibold text-slate-900">{formatCurrency(summary.costs, company.currency)}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <p className="text-[11px] text-slate-500">Ganancia estimada</p>
+          <p className={`mt-1 font-mono text-base font-semibold ${summary.profit >= 0 ? 'text-[#1D4ED8]' : 'text-red-700'}`}>
+            {formatCurrency(summary.profit, company.currency)}
+          </p>
+        </div>
+      </div>
+
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <select
-          value={reportType}
-          onChange={(e) => setReportType(e.target.value as typeof reportType)}
-          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800"
-        >
-          <option value="sales">Ventas</option>
-          <option value="inventory">Inventario</option>
-          <option value="transactions">Ingresos, Gastos y Costos</option>
-          <option value="purchases">Compras</option>
-          <option value="customers">Clientes</option>
-          <option value="employees">Gastos de empleados</option>
-        </select>
+        <div className="flex flex-wrap gap-2">
+          <select
+            value={reportType}
+            onChange={(e) => setReportType(e.target.value as typeof reportType)}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800"
+          >
+            <option value="sales">Ventas</option>
+            <option value="inventory">Inventario</option>
+            <option value="transactions">Ingresos, Gastos y Costos</option>
+            <option value="purchases">Compras</option>
+            <option value="customers">Clientes</option>
+            <option value="employees">Gastos de empleados</option>
+          </select>
+          <select
+            value={periodMode}
+            onChange={(e) => setPeriodMode(e.target.value as typeof periodMode)}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800"
+          >
+            <option value="daily">Informe Diario (Hoy)</option>
+            <option value="weekly">Informe Semanal (7 días)</option>
+            <option value="monthly">Informe Mensual (30 días)</option>
+            <option value="quarterly">Informe Trimestral (90 días)</option>
+            <option value="annual">Informe Anual (365 días)</option>
+            <option value="all">Todo el historial</option>
+          </select>
+        </div>
 
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => exportRowsToCsv(`fi-${reportType}`, dataset.headers, dataset.rows)}
+            onClick={() => exportRowsToCsv(`fi-${reportType}-${periodMode}`, dataset.headers, dataset.rows)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-3.5 w-3.5" />
@@ -313,7 +392,7 @@ export function ReportsView({
           </button>
           <button
             type="button"
-            onClick={() => exportRowsToExcel(`fi-${reportType}`, dataset.title, dataset.headers, dataset.rows)}
+            onClick={() => exportRowsToExcel(`fi-${reportType}-${periodMode}`, dataset.title, dataset.headers, dataset.rows)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-3.5 w-3.5" />

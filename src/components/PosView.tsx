@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
+  Camera,
   Clock,
   Minus,
   Package,
   Plus,
+  Printer,
   Search,
   ShoppingCart,
   Trash2,
@@ -23,6 +25,7 @@ import {
 } from '../types/erp';
 import { formatCurrency, formatDateTime, getProductStock } from '../utils/format';
 import { Modal } from './Modal';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 
 interface PosViewProps {
   company: Company;
@@ -34,6 +37,7 @@ interface PosViewProps {
   customers: Customer[];
   accounts: Account[];
   cashRegisters: CashRegister[];
+  sales?: Sale[];
   onRegisterSale: (payload: {
     branchId: string;
     customerId: string | null;
@@ -58,7 +62,7 @@ interface PosViewProps {
   }) => void;
   onOpenCash: (branchId: string, amount: number) => void;
   onCashMove: (registerId: string, type: 'ENTRADA' | 'SALIDA', amount: number, desc: string) => void;
-  onCloseCash: (registerId: string, counted: number) => void;
+  onCloseCash: (registerId: string, counted: number, notes?: string) => void;
   onShowReceipt: (sale: Sale) => void;
   onSaleCompleted?: (sale: Sale) => void;
 }
@@ -87,6 +91,7 @@ export function PosView({
   customers,
   accounts,
   cashRegisters,
+  sales = [],
   onRegisterSale,
   onSavePending,
   onOpenCash,
@@ -106,17 +111,56 @@ export function PosView({
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [cashModalOpen, setCashModalOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [voucherRegister, setVoucherRegister] = useState<CashRegister | null>(null);
+  const [closingSummaryPeriod, setClosingSummaryPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
 
   const [openingInput, setOpeningInput] = useState('300000');
   const [cashMoveType, setCashMoveType] = useState<'ENTRADA' | 'SALIDA'>('ENTRADA');
   const [cashMoveAmount, setCashMoveAmount] = useState('');
   const [cashMoveDesc, setCashMoveDesc] = useState('');
   const [countedBalance, setCountedBalance] = useState('');
+  const [closingNotes, setClosingNotes] = useState('');
 
   const [splitPayments, setSplitPayments] = useState<SplitPaymentRow[]>([]);
 
   const effectiveBranchId = branches.some((b) => b.id === branchId) ? branchId : branches[0]?.id || '';
   const openRegister = cashRegisters.find((r) => r.branchId === effectiveBranchId && r.status === 'Abierta');
+
+  const liveMethodBreakdown = useMemo(() => {
+    if (!openRegister) return {} as Record<string, number>;
+    const openMs = new Date(openRegister.openedAt).getTime();
+    const map: Record<string, number> = {};
+    sales
+      .filter(
+        (s) =>
+          s.branchId === openRegister.branchId &&
+          s.status !== 'Cancelada' &&
+          new Date(s.createdAt).getTime() >= openMs
+      )
+      .forEach((s) => {
+        s.payments.forEach((p) => {
+          map[p.method] = (map[p.method] || 0) + p.amount;
+        });
+      });
+    return map;
+  }, [openRegister, sales]);
+
+  const closingPeriodSummary = useMemo(() => {
+    const days = closingSummaryPeriod === 'daily' ? 1 : closingSummaryPeriod === 'weekly' ? 7 : 30;
+    const cutoff = Date.now() - days * 86400000;
+    const closed = cashRegisters.filter(
+      (r) => r.status === 'Cerrada' && new Date(r.closedAt || r.openedAt).getTime() >= cutoff
+    );
+    return {
+      count: closed.length,
+      expected: closed.reduce((s, r) => s + r.expectedBalance, 0),
+      counted: closed.reduce((s, r) => s + (r.countedBalance ?? 0), 0),
+      difference: closed.reduce((s, r) => s + (r.difference ?? 0), 0),
+    };
+  }, [cashRegisters, closingSummaryPeriod]);
+
+  const liveDiff = openRegister && countedBalance !== '' ? (Number(countedBalance) || 0) - openRegister.expectedBalance : null;
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -140,6 +184,20 @@ export function PosView({
       }
       return [...prev, { product, quantity: 1, discount: 0 }];
     });
+  };
+
+  const handleBarcodeDetected = (rawCode: string) => {
+    const q = rawCode.trim().toLowerCase();
+    if (!q) return;
+    const exact = products.find(
+      (p) => p.active && (p.barcode.toLowerCase() === q || p.sku.toLowerCase() === q)
+    );
+    if (exact) {
+      addToCart(exact);
+      setSearch('');
+    } else {
+      setSearch(rawCode.trim());
+    }
   };
 
   const handleBarcodeEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -323,16 +381,27 @@ export function PosView({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Product Catalog Grid */}
         <div className="space-y-4 lg:col-span-7">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={handleBarcodeEnter}
-              placeholder="Buscar por nombre, SKU o escanear código de barras (Enter agrega directo)..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
-            />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={handleBarcodeEnter}
+                placeholder="Buscar por nombre, SKU o escanear código de barras (Enter agrega directo)..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:bg-slate-50"
+              title="Escanear código de barras con cámara o lector"
+            >
+              <Camera className="h-4 w-4 text-[#1D4ED8]" />
+              <span className="hidden sm:inline">Escanear</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -785,9 +854,25 @@ export function PosView({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-4">
+              {Object.keys(liveMethodBreakdown).length > 0 && (
+                <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3">
+                  <p className="text-[11px] font-semibold text-slate-700">Ventas del turno por método de pago</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {Object.entries(liveMethodBreakdown).map(([method, amt]) => (
+                      <div key={method} className="rounded-md border border-blue-100 bg-white px-2.5 py-1.5">
+                        <p className="text-[10px] text-slate-500">{method}</p>
+                        <p className="font-mono text-xs font-semibold tabular-nums text-slate-900">
+                          {formatCurrency(amt, company.currency)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-lg border border-slate-200 p-4 space-y-3">
                 <p className="text-xs font-semibold text-slate-800">Cerrar caja y calcular diferencia</p>
-                <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     type="number"
                     min={0}
@@ -796,20 +881,111 @@ export function PosView({
                     placeholder="Total contado físicamente"
                     className="flex-1 rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm tabular-nums"
                   />
+                  {liveDiff !== null && (
+                    <div
+                      className={`inline-flex items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold ${
+                        liveDiff === 0
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : liveDiff > 0
+                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                          : 'bg-red-50 text-red-700 border border-red-200'
+                      }`}
+                    >
+                      {liveDiff === 0
+                        ? 'Cuadrada ($0)'
+                        : `${liveDiff > 0 ? 'Sobrante' : 'Faltante'}: ${formatCurrency(Math.abs(liveDiff), company.currency)}`}
+                    </div>
+                  )}
+                </div>
+                <textarea
+                  rows={2}
+                  value={closingNotes}
+                  onChange={(e) => setClosingNotes(e.target.value)}
+                  placeholder="Observaciones del cierre (novedades, entregas de efectivo, comprobantes...)"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                />
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => {
-                      onCloseCash(openRegister.id, Number(countedBalance) || 0);
+                      const counted = Number(countedBalance) || 0;
+                      const snapshot: CashRegister = {
+                        ...openRegister,
+                        countedBalance: counted,
+                        difference: counted - openRegister.expectedBalance,
+                        status: 'Cerrada',
+                        closedAt: new Date().toISOString(),
+                        closingNotes: closingNotes.trim(),
+                        salesByMethod: liveMethodBreakdown,
+                      };
+                      onCloseCash(openRegister.id, counted, closingNotes);
+                      setClosingNotes('');
                       setCashModalOpen(false);
+                      setVoucherRegister(snapshot);
                     }}
                     className="rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                   >
-                    Cerrar caja
+                    Cerrar caja y ver comprobante
                   </button>
                 </div>
               </div>
             </div>
           )}
+
+          {/* Resumen diario / semanal / mensual de cierres */}
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-700">Resumen de cierres</p>
+              <div className="flex gap-1">
+                {(['daily', 'weekly', 'monthly'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setClosingSummaryPeriod(p)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                      closingSummaryPeriod === p
+                        ? 'bg-[#0F1D32] text-white'
+                        : 'border border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    {p === 'daily' ? 'Diario' : p === 'weekly' ? 'Semanal' : 'Mensual'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+              <div>
+                <p className="text-[10px] text-slate-500">Cierres</p>
+                <p className="font-mono font-semibold text-slate-900">{closingPeriodSummary.count}</p>
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-500">Esperado</p>
+                <p className="font-mono font-semibold text-slate-900">
+                  {formatCurrency(closingPeriodSummary.expected, company.currency)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-500">Contado</p>
+                <p className="font-mono font-semibold text-slate-900">
+                  {formatCurrency(closingPeriodSummary.counted, company.currency)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-500">Dif. neta</p>
+                <p
+                  className={`font-mono font-semibold ${
+                    closingPeriodSummary.difference === 0
+                      ? 'text-emerald-700'
+                      : closingPeriodSummary.difference > 0
+                      ? 'text-blue-700'
+                      : 'text-red-700'
+                  }`}
+                >
+                  {formatCurrency(closingPeriodSummary.difference, company.currency)}
+                </p>
+              </div>
+            </div>
+          </div>
 
           <div>
             <p className="mb-2 text-xs font-semibold text-slate-700">Historial de cierres y aperturas</p>
@@ -817,23 +993,36 @@ export function PosView({
               {cashRegisters.length === 0 ? (
                 <p className="p-4 text-center text-xs text-slate-500">Sin historial de caja todavía.</p>
               ) : (
-                cashRegisters.slice(0, 6).map((r) => (
+                cashRegisters.slice(0, 12).map((r) => (
                   <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
                     <div>
                       <p className="font-medium text-slate-800">
                         {r.responsibleName} · {r.status}
                       </p>
                       <p className="font-mono text-[11px] text-slate-500">{formatDateTime(r.openedAt)}</p>
+                      {r.closingNotes && <p className="mt-0.5 text-[11px] text-slate-500">Obs: {r.closingNotes}</p>}
                     </div>
-                    <div className="text-right font-mono tabular-nums">
-                      <p className="text-slate-900">
-                        Esp: {formatCurrency(r.expectedBalance, company.currency)}
-                        {r.countedBalance !== null ? ` · Cont: ${formatCurrency(r.countedBalance, company.currency)}` : ''}
-                      </p>
-                      {r.difference !== null && (
-                        <p className={r.difference === 0 ? 'text-emerald-700' : 'text-amber-700'}>
-                          Diferencia: {formatCurrency(r.difference, company.currency)}
+                    <div className="flex items-center gap-3">
+                      <div className="text-right font-mono tabular-nums">
+                        <p className="text-slate-900">
+                          Esp: {formatCurrency(r.expectedBalance, company.currency)}
+                          {r.countedBalance !== null ? ` · Cont: ${formatCurrency(r.countedBalance, company.currency)}` : ''}
                         </p>
+                        {r.difference !== null && (
+                          <p className={r.difference === 0 ? 'text-emerald-700' : r.difference > 0 ? 'text-blue-700' : 'text-red-700'}>
+                            {r.difference === 0 ? 'Cuadrada' : r.difference > 0 ? 'Sobrante' : 'Faltante'}:{' '}
+                            {formatCurrency(Math.abs(r.difference), company.currency)}
+                          </p>
+                        )}
+                      </div>
+                      {r.status === 'Cerrada' && (
+                        <button
+                          type="button"
+                          onClick={() => setVoucherRegister(r)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                        </button>
                       )}
                     </div>
                   </div>
@@ -974,6 +1163,91 @@ export function PosView({
             </>
           )}
         </div>
+      </Modal>
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={handleBarcodeDetected}
+      />
+
+      <Modal
+        open={Boolean(voucherRegister)}
+        title="Comprobante de cierre de caja"
+        subtitle={voucherRegister ? `Cerrada: ${formatDateTime(voucherRegister.closedAt || voucherRegister.openedAt)}` : undefined}
+        onClose={() => setVoucherRegister(null)}
+      >
+        {voucherRegister && (
+          <div className="space-y-4 text-xs">
+            <div className="print-area space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+              <div className="border-b border-slate-200 pb-2 text-center">
+                <p className="font-display text-sm font-bold text-slate-900">{company.name}</p>
+                <p className="text-[11px] text-slate-500">
+                  {branches.find((b) => b.id === voucherRegister.branchId)?.name || 'Sucursal'} · Arqueo de Caja
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <p><strong>Responsable:</strong> {voucherRegister.responsibleName}</p>
+                <p className="text-right"><strong>Apertura:</strong> {formatDateTime(voucherRegister.openedAt)}</p>
+                <p><strong>Saldo inicial:</strong> {formatCurrency(voucherRegister.openingBalance, company.currency)}</p>
+                <p className="text-right"><strong>Cierre:</strong> {formatDateTime(voucherRegister.closedAt || voucherRegister.openedAt)}</p>
+              </div>
+              {voucherRegister.salesByMethod && Object.keys(voucherRegister.salesByMethod).length > 0 && (
+                <div className="border-t border-slate-100 pt-2">
+                  <p className="mb-1 font-semibold text-slate-700">Ventas por método</p>
+                  {Object.entries(voucherRegister.salesByMethod).map(([m, amt]) => (
+                    <div key={m} className="flex justify-between">
+                      <span>{m}</span>
+                      <span className="font-mono">{formatCurrency(amt, company.currency)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="space-y-1 border-t border-slate-200 pt-2 font-mono">
+                <div className="flex justify-between">
+                  <span>Esperado:</span>
+                  <span>{formatCurrency(voucherRegister.expectedBalance, company.currency)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Contado físico:</span>
+                  <span>{formatCurrency(voucherRegister.countedBalance ?? 0, company.currency)}</span>
+                </div>
+                <div className="flex justify-between font-bold">
+                  <span>
+                    {(voucherRegister.difference ?? 0) === 0
+                      ? 'Cuadrada:'
+                      : (voucherRegister.difference ?? 0) > 0
+                      ? 'Sobrante:'
+                      : 'Faltante:'}
+                  </span>
+                  <span>{formatCurrency(Math.abs(voucherRegister.difference ?? 0), company.currency)}</span>
+                </div>
+              </div>
+              {voucherRegister.closingNotes && (
+                <div className="border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                  <strong>Observaciones:</strong> {voucherRegister.closingNotes}
+                </div>
+              )}
+            </div>
+            <div className="no-print flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setVoucherRegister(null)}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-slate-600 hover:bg-slate-50"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 font-semibold text-white hover:bg-[#1E40AF]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Imprimir comprobante
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

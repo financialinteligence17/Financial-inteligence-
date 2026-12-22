@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, ImagePlus, Package, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ArrowLeftRight, Camera, ImagePlus, Package, Plus, Search, Trash2, Upload } from 'lucide-react';
 import {
   Branch,
   Category,
@@ -14,6 +14,7 @@ import {
 import { formatCurrency, formatDateTime, getProductStock } from '../utils/format';
 import { compressImageFile } from '../utils/image';
 import { Modal } from './Modal';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 
 /* ===================== PRODUCTOS ===================== */
 interface ProductsViewProps {
@@ -43,6 +44,7 @@ export function ProductsView({
 }: ProductsViewProps) {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -58,6 +60,7 @@ export function ProductsView({
     departmentId: departments[0]?.id || '',
     supplierId: suppliers[0]?.id || '',
     purchasePrice: 0,
+    extraUnitCost: 0,
     salePrice: 0,
     minStock: 5,
     unit: 'Unidad',
@@ -77,6 +80,7 @@ export function ProductsView({
       departmentId: departments[0]?.id || '',
       supplierId: suppliers[0]?.id || '',
       purchasePrice: 0,
+      extraUnitCost: 0,
       salePrice: 0,
       minStock: 5,
       unit: 'Unidad',
@@ -98,6 +102,7 @@ export function ProductsView({
       departmentId: p.departmentId,
       supplierId: p.supplierId,
       purchasePrice: p.purchasePrice,
+      extraUnitCost: p.extraUnitCost || 0,
       salePrice: p.salePrice,
       minStock: p.minStock,
       unit: p.unit,
@@ -138,6 +143,7 @@ export function ProductsView({
       departmentId: form.departmentId,
       supplierId: form.supplierId,
       purchasePrice: Number(form.purchasePrice) || 0,
+      extraUnitCost: Number(form.extraUnitCost) || 0,
       salePrice: Number(form.salePrice) || 0,
       stockByBranch: stockMap,
       minStock: Number(form.minStock) || 0,
@@ -161,15 +167,26 @@ export function ProductsView({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar producto, SKU o código..."
-            className="w-64 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs focus:border-blue-600 focus:outline-none"
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar producto, SKU o código..."
+              className="w-60 sm:w-64 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs focus:border-blue-600 focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            title="Escanear código de barras"
+          >
+            <Camera className="h-3.5 w-3.5 text-[#1D4ED8]" />
+            <span className="hidden sm:inline">Escanear</span>
+          </button>
         </div>
 
         {permissions.manageProducts && (
@@ -367,6 +384,14 @@ export function ProductsView({
                 onChange={(e) => setForm({ ...form, barcode: e.target.value })}
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono"
               />
+              {form.barcode.trim() &&
+                products.some(
+                  (p) => p.id !== editing?.id && p.barcode.trim().toLowerCase() === form.barcode.trim().toLowerCase()
+                ) && (
+                  <p className="mt-1 text-[11px] font-medium text-amber-700">
+                    Aviso: otro producto ya tiene este código de barras registrado.
+                  </p>
+                )}
             </div>
             <div>
               <label className="font-medium text-slate-700">Categoría</label>
@@ -405,6 +430,17 @@ export function ProductsView({
                 min={0}
                 value={form.purchasePrice}
                 onChange={(e) => setForm({ ...form, purchasePrice: Number(e.target.value) })}
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="font-medium text-slate-700">Costo adicional unit. ({company.currency})</label>
+              <input
+                type="number"
+                min={0}
+                value={form.extraUnitCost}
+                onChange={(e) => setForm({ ...form, extraUnitCost: Number(e.target.value) })}
+                placeholder="Empaque, flete, comisión..."
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
               />
             </div>
@@ -483,6 +519,24 @@ export function ProductsView({
           </div>
         </form>
       </Modal>
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => {
+          const match = products.find(
+            (p) => p.barcode.toLowerCase() === code.toLowerCase() || p.sku.toLowerCase() === code.toLowerCase()
+          );
+          if (match) {
+            setSearch(code);
+          } else if (permissions.manageProducts) {
+            openCreate();
+            setForm((prev) => ({ ...prev, barcode: code }));
+          } else {
+            setSearch(code);
+          }
+        }}
+      />
     </div>
   );
 }
@@ -515,6 +569,7 @@ export function InventoryView({
   onRegisterMovement,
 }: InventoryViewProps) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [productId, setProductId] = useState(products[0]?.id || '');
   const [branchId, setBranchId] = useState(branches[0]?.id || '');
   const [targetBranchId, setTargetBranchId] = useState(branches[1]?.id || branches[0]?.id || '');
@@ -568,18 +623,28 @@ export function InventoryView({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <p className="text-sm font-semibold text-slate-900">Existencias e historial de movimientos</p>
         {permissions.adjustInventory && (
-          <button
-            type="button"
-            onClick={() => {
-              setProductId(products[0]?.id || '');
-              setBranchId(activeBranchId === 'all' ? branches[0]?.id || '' : activeBranchId);
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E40AF]"
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-            Registrar movimiento
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              Escanear producto
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setProductId(products[0]?.id || '');
+                setBranchId(activeBranchId === 'all' ? branches[0]?.id || '' : activeBranchId);
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E40AF]"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              Registrar movimiento
+            </button>
+          </div>
         )}
       </div>
 
@@ -727,6 +792,21 @@ export function InventoryView({
           </div>
         </form>
       </Modal>
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => {
+          const match = products.find(
+            (p) => p.barcode.toLowerCase() === code.toLowerCase() || p.sku.toLowerCase() === code.toLowerCase()
+          );
+          if (match) {
+            setProductId(match.id);
+            setBranchId(activeBranchId === 'all' ? branches[0]?.id || '' : activeBranchId);
+            setModalOpen(true);
+          }
+        }}
+      />
     </div>
   );
 }

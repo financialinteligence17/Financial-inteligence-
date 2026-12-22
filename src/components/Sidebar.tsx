@@ -36,6 +36,18 @@ import {
   BrainCircuit,
   LineChart,
   SlidersHorizontal,
+  Award,
+  CalendarDays,
+  CheckSquare,
+  FileText,
+  GitCompare,
+  Handshake,
+  Percent,
+  PieChart,
+  QrCode,
+  ShieldCheck,
+  Target,
+  Zap,
 } from 'lucide-react';
 import { ModuleId } from '../types/erp';
 
@@ -60,6 +72,7 @@ export function getNavGroups(counts: { pendingSales: number; webOrders: number; 
         { id: 'sales', label: 'Ventas', icon: Receipt },
         { id: 'pending_sales', label: 'Ventas pendientes', icon: Clock },
         { id: 'web_orders', label: 'Pedidos web', icon: Globe },
+        { id: 'quotations', label: 'Cotizaciones PDF', icon: FileText },
       ],
     },
     {
@@ -88,15 +101,21 @@ export function getNavGroups(counts: { pendingSales: number; webOrders: number; 
         { id: 'payables', label: 'Cuentas por pagar', icon: ArrowUpCircle },
         { id: 'equity', label: 'Saldos y patrimonio', icon: Scale },
         { id: 'cash_flow', label: 'Flujo de caja', icon: Activity },
+        { id: 'budgets', label: 'Presupuestos', icon: PieChart },
+        { id: 'financial_calendar', label: 'Calendario financiero', icon: CalendarDays },
       ],
     },
     {
       title: 'ORGANIZACIÓN',
       items: [
-        { id: 'customers', label: 'Clientes', icon: Users },
+        { id: 'customers', label: 'Clientes y fidelización', icon: Users },
+        { id: 'crm', label: 'CRM comercial', icon: Handshake },
         { id: 'branches', label: 'Sucursales', icon: Building2 },
+        { id: 'branch_comparison', label: 'Comparar sucursales', icon: GitCompare },
         { id: 'users', label: 'Usuarios e integrantes', icon: UserCheck },
         { id: 'employees', label: 'Empleados', icon: Users },
+        { id: 'staff_performance', label: 'Rendimiento personal', icon: Award },
+        { id: 'tasks', label: 'Tareas y actividades', icon: CheckSquare },
       ],
     },
     {
@@ -106,6 +125,9 @@ export function getNavGroups(counts: { pendingSales: number; webOrders: number; 
         { id: 'business_intelligence', label: 'Inteligencia empresarial', icon: BrainCircuit },
         { id: 'sales_prediction', label: 'Predicción de ventas', icon: LineChart },
         { id: 'business_simulator', label: 'Simulador empresarial', icon: SlidersHorizontal },
+        { id: 'profitability', label: 'Rentabilidad productos', icon: Percent },
+        { id: 'business_goals', label: 'Objetivos y metas', icon: Target },
+        { id: 'qr_surveys', label: 'Encuestas QR', icon: QrCode },
         { id: 'reports', label: 'Reportes', icon: FileBarChart2 },
         { id: 'statistics', label: 'Estadísticas', icon: BarChart3 },
       ],
@@ -113,6 +135,8 @@ export function getNavGroups(counts: { pendingSales: number; webOrders: number; 
     {
       title: 'SISTEMA',
       items: [
+        { id: 'automations', label: 'Automatizaciones', icon: Zap },
+        { id: 'audit_backups', label: 'Auditoría y respaldos', icon: ShieldCheck },
         { id: 'ai', label: 'Inteligencia artificial', icon: Sparkles },
         { id: 'integrations', label: 'Integraciones web', icon: Webhook },
         { id: 'settings', label: 'Configuración', icon: Settings },
@@ -157,6 +181,18 @@ export const MODULE_TITLES: Record<ModuleId, string> = {
   ai: 'Inteligencia artificial (F5)',
   integrations: 'Integraciones web (F6)',
   settings: 'Configuración',
+  qr_surveys: 'Encuestas QR',
+  audit_backups: 'Auditoría y respaldos',
+  branch_comparison: 'Comparación de sucursales',
+  automations: 'Automatizaciones empresariales',
+  profitability: 'Rentabilidad por producto',
+  budgets: 'Presupuestos inteligentes',
+  staff_performance: 'Rendimiento de empleados',
+  tasks: 'Tareas y actividades',
+  crm: 'CRM comercial',
+  quotations: 'Cotizaciones y propuestas PDF',
+  financial_calendar: 'Calendario financiero',
+  business_goals: 'Objetivos y metas',
 };
 
 interface SidebarProps {

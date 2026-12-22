@@ -30,6 +30,22 @@ import {
   SavedSimulation,
   Supplier,
   UserMember,
+  AutomationEvent,
+  AutomationRule,
+  BackupSnapshotRecord,
+  BudgetPlan,
+  BusinessGoal,
+  BusinessTask,
+  CalendarEvent,
+  CrmLead,
+  CrmStage,
+  LoyaltyPointTransaction,
+  PurchaseStatus,
+  Quotation,
+  QuotationStatus,
+  SupplierEvaluation,
+  SupplierPriceRecord,
+  TaskStatus,
   WebIntegration,
   WebOrder,
 } from '../types/erp';
@@ -197,6 +213,18 @@ export function useErpStore(isOnline: boolean) {
       auditLogs: db.auditLogs.filter((l) => l.companyId === cid),
       aiMessages: db.aiMessagesByCompany[cid] || [],
       savedSimulations: (db.savedSimulations || []).filter((s) => s.companyId === cid),
+      loyaltyTransactions: (db.loyaltyTransactions || []).filter((l) => l.companyId === cid),
+      backupHistory: (db.backupHistory || []).filter((b) => b.companyId === cid),
+      automationRules: (db.automationRules || []).filter((r) => r.companyId === cid),
+      automationEvents: (db.automationEvents || []).filter((e) => e.companyId === cid),
+      budgets: (db.budgets || []).filter((b) => b.companyId === cid),
+      supplierEvaluations: (db.supplierEvaluations || []).filter((e) => e.companyId === cid),
+      supplierPrices: (db.supplierPrices || []).filter((p) => p.companyId === cid),
+      tasks: (db.tasks || []).filter((t) => t.companyId === cid && matchBranch(t.branchId)),
+      crmLeads: (db.crmLeads || []).filter((l) => l.companyId === cid),
+      quotations: (db.quotations || []).filter((q) => q.companyId === cid && matchBranch(q.branchId)),
+      calendarEvents: (db.calendarEvents || []).filter((e) => e.companyId === cid && matchBranch(e.branchId)),
+      businessGoals: (db.businessGoals || []).filter((g) => g.companyId === cid),
     };
   }, [db, activeCompany.id, db.activeBranchId, companyBranches, companyUsers]);
 
@@ -894,11 +922,45 @@ export function useErpStore(isOnline: boolean) {
           return reg;
         });
 
+        // Loyalty points accumulation on registered customer sale
+        let nextCustomers = prev.customers;
+        let nextLoyalty = prev.loyaltyTransactions || [];
+        const cmp = prev.companies.find((c) => c.id === prev.activeCompanyId);
+        const unit = cmp?.loyaltyCurrencyUnit ?? 10000;
+        const ptsPerUnit = cmp?.loyaltyPointsPerAmount ?? 1;
+        if (sale.customerId && unit > 0 && ptsPerUnit > 0 && sale.amountPaid > 0) {
+          const earned = Math.floor(sale.amountPaid / unit) * ptsPerUnit;
+          if (earned > 0) {
+            nextCustomers = prev.customers.map((c) =>
+              c.id === sale.customerId
+                ? { ...c, pointsBalance: (c.pointsBalance || 0) + earned }
+                : c
+            );
+            nextLoyalty = [
+              {
+                id: createId('loy'),
+                companyId: prev.activeCompanyId,
+                customerId: sale.customerId,
+                customerName: sale.customerName,
+                type: 'ACUMULACION',
+                points: earned,
+                reason: `Compra ${sale.number}`,
+                referenceId: sale.id,
+                userName: sale.sellerName,
+                createdAt: sale.createdAt,
+              },
+              ...nextLoyalty,
+            ];
+          }
+        }
+
         return appendAudit(
           {
             ...prev,
             sales: [sale, ...prev.sales],
             products: nextProducts,
+            customers: nextCustomers,
+            loyaltyTransactions: nextLoyalty,
             inventoryMovements: [...newMovs, ...prev.inventoryMovements],
             accounts: nextAccounts,
             transactions: [...newTxs, ...prev.transactions],
@@ -1214,12 +1276,29 @@ export function useErpStore(isOnline: boolean) {
   );
 
   const closeCashRegister = useCallback(
-    (registerId: string, countedBalance: number) => {
+    (registerId: string, countedBalance: number, closingNotes = '') => {
       const now = new Date().toISOString();
       setDb((prev) => {
         const reg = prev.cashRegisters.find((r) => r.id === registerId);
         if (!reg) return prev;
         const diff = countedBalance - reg.expectedBalance;
+        const openMs = new Date(reg.openedAt).getTime();
+        const closeMs = new Date(now).getTime();
+        const salesByMethod: Record<string, number> = {};
+        prev.sales
+          .filter(
+            (s) =>
+              s.companyId === reg.companyId &&
+              s.branchId === reg.branchId &&
+              s.status !== 'Cancelada' &&
+              new Date(s.createdAt).getTime() >= openMs &&
+              new Date(s.createdAt).getTime() <= closeMs
+          )
+          .forEach((s) => {
+            s.payments.forEach((p) => {
+              salesByMethod[p.method] = (salesByMethod[p.method] || 0) + p.amount;
+            });
+          });
         return appendAudit(
           {
             ...prev,
@@ -1231,13 +1310,15 @@ export function useErpStore(isOnline: boolean) {
                     difference: diff,
                     status: 'Cerrada',
                     closedAt: now,
+                    closingNotes: closingNotes.trim(),
+                    salesByMethod,
                     movements: [
                       ...r.movements,
                       {
                         id: createId('cm'),
                         type: 'CIERRE',
                         amount: countedBalance,
-                        description: `Cierre de caja. Diferencia: ${diff}`,
+                        description: `Cierre de caja. Diferencia: ${diff}${closingNotes.trim() ? ` · ${closingNotes.trim()}` : ''}`,
                         userName: activeUser?.name || 'Usuario',
                         createdAt: now,
                       },
@@ -1381,6 +1462,16 @@ export function useErpStore(isOnline: boolean) {
           });
         }
 
+        const newPriceRecords: SupplierPriceRecord[] = payload.items.map((it) => ({
+          id: createId('spr'),
+          companyId: prev.activeCompanyId,
+          supplierId: payload.supplierId,
+          productId: it.productId,
+          productName: it.productName,
+          unitCost: it.unitCost,
+          recordedAt: now,
+        }));
+
         return appendAudit(
           {
             ...prev,
@@ -1390,6 +1481,7 @@ export function useErpStore(isOnline: boolean) {
             accounts: nextAccounts,
             transactions: [...newTxs, ...prev.transactions],
             receivablesPayables: nextRp,
+            supplierPrices: [...newPriceRecords, ...(prev.supplierPrices || [])].slice(0, 500),
           },
           'COMPRA',
           'Compra',
@@ -2074,6 +2166,636 @@ export function useErpStore(isOnline: boolean) {
     [notify]
   );
 
+  // Loyalty points adjustment & redemption
+  const adjustCustomerPoints = useCallback(
+    (payload: { customerId: string; type: 'ACUMULACION' | 'CANJE' | 'AJUSTE'; points: number; reason: string }) => {
+      const pts = Math.round(Number(payload.points) || 0);
+      if (pts <= 0) {
+        notify('Ingresa una cantidad válida de puntos.', 'error');
+        return;
+      }
+      setDb((prev) => {
+        const customer = prev.customers.find((c) => c.id === payload.customerId);
+        if (!customer) return prev;
+        const delta = payload.type === 'CANJE' ? -pts : pts;
+        const current = customer.pointsBalance || 0;
+        if (current + delta < 0) {
+          return prev;
+        }
+        const entry: LoyaltyPointTransaction = {
+          id: createId('loy'),
+          companyId: prev.activeCompanyId,
+          customerId: customer.id,
+          customerName: customer.name,
+          type: payload.type,
+          points: pts,
+          reason: payload.reason.trim() || (payload.type === 'CANJE' ? 'Canje de recompensa' : 'Ajuste manual'),
+          userName: prev.users.find((u) => u.id === prev.activeUserId)?.name || 'Usuario',
+          createdAt: new Date().toISOString(),
+        };
+        return appendAudit(
+          {
+            ...prev,
+            customers: prev.customers.map((c) => (c.id === customer.id ? { ...c, pointsBalance: current + delta } : c)),
+            loyaltyTransactions: [entry, ...(prev.loyaltyTransactions || [])],
+          },
+          'PUNTOS',
+          'Fidelización',
+          customer.name,
+          `${payload.type}: ${pts} pts · ${entry.reason}`
+        );
+      });
+      notify('Puntos actualizados.');
+    },
+    [notify, isOnline]
+  );
+
+  // Verified local backup snapshots
+  const createBackupSnapshot = useCallback(
+    (kind: 'manual' | 'automatico' = 'manual', note = '') => {
+      setDb((prev) => {
+        const now = new Date().toISOString();
+        const withoutPayloads = {
+          ...prev,
+          backupHistory: (prev.backupHistory || []).map((b) => ({ ...b, payloadJson: undefined })),
+        };
+        const json = JSON.stringify(withoutPayloads);
+        const parsedCheck = JSON.parse(json) as ErpDatabaseState;
+        const verified = Array.isArray(parsedCheck.companies) && parsedCheck.companies.length > 0;
+        const recordCount =
+          prev.products.length +
+          prev.sales.length +
+          prev.customers.length +
+          prev.transactions.length +
+          prev.purchases.length;
+        const snap: BackupSnapshotRecord = {
+          id: createId('bkp'),
+          companyId: prev.activeCompanyId,
+          kind,
+          status: verified ? 'Verificado' : 'Error',
+          sizeBytes: new Blob([json]).size,
+          recordCount,
+          note: note.trim() || (kind === 'automatico' ? 'Copia automática de sesión' : 'Respaldo manual verificado'),
+          createdAt: now,
+          payloadJson: verified ? json : undefined,
+        };
+        const nextHistory = [snap, ...(prev.backupHistory || [])].slice(0, 8);
+        return appendAudit(
+          { ...prev, backupHistory: nextHistory },
+          'RESPALDO',
+          'Seguridad',
+          snap.id,
+          `${snap.kind} · ${snap.status} (${recordCount} registros)`
+        );
+      });
+      notify('Copia de seguridad verificada y guardada.');
+    },
+    [notify, isOnline]
+  );
+
+  const restoreBackupSnapshot = useCallback(
+    (backupId: string) => {
+      setDb((prev) => {
+        const target = (prev.backupHistory || []).find((b) => b.id === backupId);
+        if (!target?.payloadJson) return prev;
+        try {
+          const parsed = JSON.parse(target.payloadJson) as ErpDatabaseState;
+          if (!Array.isArray(parsed.companies) || parsed.companies.length === 0) return prev;
+          return appendAudit(
+            { ...parsed, backupHistory: prev.backupHistory },
+            'RESTAURAR',
+            'Seguridad',
+            backupId,
+            `Restaurado respaldo del ${target.createdAt}`
+          );
+        } catch {
+          return prev;
+        }
+      });
+      notify('Respaldo restaurado correctamente.');
+    },
+    [notify, isOnline]
+  );
+
+  const deleteBackupSnapshot = useCallback(
+    (backupId: string) => {
+      setDb((prev) => ({
+        ...prev,
+        backupHistory: (prev.backupHistory || []).filter((b) => b.id !== backupId),
+      }));
+      notify('Registro de respaldo eliminado.');
+    },
+    [notify]
+  );
+
+  // Automations
+  const saveAutomationRule = useCallback(
+    (payload: Omit<AutomationRule, 'id' | 'companyId' | 'createdAt'> & { id?: string }) => {
+      setDb((prev) => {
+        const list = prev.automationRules || [];
+        const next = payload.id
+          ? list.map((r) => (r.id === payload.id ? { ...r, ...payload } : r))
+          : [{ ...payload, id: createId('aut'), companyId: prev.activeCompanyId, createdAt: new Date().toISOString() }, ...list];
+        return appendAudit({ ...prev, automationRules: next }, payload.id ? 'ACTUALIZAR' : 'CREAR', 'Automatización', payload.name, `Regla ${payload.type}`);
+      });
+      notify('Regla de automatización guardada.');
+    },
+    [notify, isOnline]
+  );
+
+  const toggleAutomationRule = useCallback((id: string) => {
+    setDb((prev) => ({
+      ...prev,
+      automationRules: (prev.automationRules || []).map((r) => (r.id === id ? { ...r, active: !r.active } : r)),
+    }));
+  }, []);
+
+  const deleteAutomationRule = useCallback(
+    (id: string) => {
+      setDb((prev) => ({
+        ...prev,
+        automationRules: (prev.automationRules || []).filter((r) => r.id !== id),
+      }));
+      notify('Regla eliminada.');
+    },
+    [notify]
+  );
+
+  const runAutomationChecks = useCallback(() => {
+    const now = new Date().toISOString();
+    let triggeredCount = 0;
+    setDb((prev) => {
+      const cid = prev.activeCompanyId;
+      const rules = (prev.automationRules || []).filter((r) => r.companyId === cid && r.active);
+      if (rules.length === 0) return prev;
+      const branchId = prev.activeBranchId === 'all' ? prev.branches.find((b) => b.companyId === cid)?.id || '' : prev.activeBranchId;
+      const newEvents: AutomationEvent[] = [];
+      const newTasks: BusinessTask[] = [];
+      const triggeredIds = new Set<string>();
+
+      const products = prev.products.filter((p) => p.companyId === cid && p.active);
+      const arAp = prev.receivablesPayables.filter((r) => r.companyId === cid && r.status !== 'Pagada' && r.status !== 'Cancelada');
+      const expensesMonth = prev.transactions
+        .filter((t) => t.companyId === cid && t.kind === 'GASTO' && t.date.startsWith(now.slice(0, 7)))
+        .reduce((s, t) => s + t.amount, 0);
+      const salesLast7 = prev.sales
+        .filter((s) => s.companyId === cid && s.status !== 'Cancelada' && Date.now() - new Date(s.createdAt).getTime() <= 7 * 86400000)
+        .reduce((s, r) => s + r.total, 0);
+      const salesPrev7 = prev.sales
+        .filter((s) => {
+          const age = Date.now() - new Date(s.createdAt).getTime();
+          return s.companyId === cid && s.status !== 'Cancelada' && age > 7 * 86400000 && age <= 14 * 86400000;
+        })
+        .reduce((s, r) => s + r.total, 0);
+      const recentPurchases = prev.purchases.filter((p) => p.companyId === cid && Date.now() - new Date(p.createdAt).getTime() <= 7 * 86400000);
+
+      for (const rule of rules) {
+        let msg = '';
+        let severity: 'info' | 'warning' | 'critical' = 'info';
+        if (rule.type === 'low_stock') {
+          const low = products.filter((p) => {
+            const qty = Object.values(p.stockByBranch).reduce((a, b) => a + Number(b || 0), 0);
+            return qty <= Math.max(rule.threshold, p.minStock);
+          });
+          if (low.length > 0) {
+            msg = `${low.length} producto(s) con inventario bajo: ${low.slice(0, 3).map((p) => p.name).join(', ')}.`;
+            severity = 'warning';
+          }
+        } else if (rule.type === 'due_soon_arap') {
+          const dueSoon = arAp.filter((r) => {
+            const days = (new Date(r.dueDate).getTime() - Date.now()) / 86400000;
+            return days <= rule.threshold;
+          });
+          if (dueSoon.length > 0) {
+            msg = `${dueSoon.length} cuenta(s) vencidas o próximas a vencer (≤ ${rule.threshold} días).`;
+            severity = 'critical';
+          }
+        } else if (rule.type === 'expense_limit' && expensesMonth >= rule.threshold && rule.threshold > 0) {
+          msg = `Los gastos del mes (${expensesMonth}) alcanzaron o superaron el límite (${rule.threshold}).`;
+          severity = 'critical';
+        } else if (rule.type === 'sales_drop' && salesPrev7 > 0) {
+          const dropPct = ((salesPrev7 - salesLast7) / salesPrev7) * 100;
+          if (dropPct >= rule.threshold) {
+            msg = `Las ventas de los últimos 7 días bajaron ${dropPct.toFixed(1)}% frente a la semana anterior.`;
+            severity = 'warning';
+          }
+        } else if (rule.type === 'purchase_registered' && recentPurchases.length > 0) {
+          msg = `${recentPurchases.length} compra(s) registrada(s) en los últimos 7 días.`;
+          severity = 'info';
+        }
+
+        if (msg) {
+          triggeredCount += 1;
+          triggeredIds.add(rule.id);
+          newEvents.push({
+            id: createId('aev'),
+            companyId: cid,
+            ruleId: rule.id,
+            ruleName: rule.name,
+            severity,
+            message: msg,
+            createdAt: now,
+          });
+          if (rule.createTask) {
+            newTasks.push({
+              id: createId('tsk'),
+              companyId: cid,
+              branchId,
+              title: `[Auto] ${rule.name}`,
+              description: msg,
+              assigneeName: prev.users.find((u) => u.id === prev.activeUserId)?.name || 'Administrador',
+              dueDate: toIsoDateInput(new Date(Date.now() + 2 * 86400000)),
+              priority: severity === 'critical' ? 'Alta' : 'Media',
+              status: 'Pendiente',
+              source: 'automatizacion',
+              createdBy: 'Automatización',
+              createdAt: now,
+            });
+          }
+        }
+      }
+
+      if (newEvents.length === 0) return prev;
+      return appendAudit(
+        {
+          ...prev,
+          automationRules: (prev.automationRules || []).map((r) => (triggeredIds.has(r.id) ? { ...r, lastTriggeredAt: now } : r)),
+          automationEvents: [...newEvents, ...(prev.automationEvents || [])].slice(0, 200),
+          tasks: [...newTasks, ...(prev.tasks || [])],
+        },
+        'AUTOMATIZACION',
+        'Reglas',
+        `${newEvents.length} alertas`,
+        newEvents.map((e) => e.ruleName).join(', ')
+      );
+    });
+    notify(triggeredCount > 0 ? `Verificación lista: ${triggeredCount} alerta(s) generada(s).` : 'Todo en orden: sin nuevas alertas.', triggeredCount > 0 ? 'info' : 'success');
+  }, [notify, isOnline]);
+
+  // Budgets
+  const saveBudget = useCallback(
+    (payload: Omit<BudgetPlan, 'id' | 'companyId' | 'createdAt'> & { id?: string }) => {
+      setDb((prev) => {
+        const list = prev.budgets || [];
+        const next = payload.id
+          ? list.map((b) => (b.id === payload.id ? { ...b, ...payload } : b))
+          : [{ ...payload, id: createId('bdg'), companyId: prev.activeCompanyId, createdAt: new Date().toISOString() }, ...list];
+        return appendAudit({ ...prev, budgets: next }, payload.id ? 'ACTUALIZAR' : 'CREAR', 'Presupuesto', `${payload.period} ${payload.category}`, `Monto: ${payload.limitAmount}`);
+      });
+      notify('Presupuesto guardado.');
+    },
+    [notify, isOnline]
+  );
+
+  const deleteBudget = useCallback(
+    (id: string) => {
+      setDb((prev) => ({ ...prev, budgets: (prev.budgets || []).filter((b) => b.id !== id) }));
+      notify('Presupuesto eliminado.');
+    },
+    [notify]
+  );
+
+  // Supplier evaluations & PO approval
+  const saveSupplierEvaluation = useCallback(
+    (payload: Omit<SupplierEvaluation, 'id' | 'companyId' | 'updatedAt'>) => {
+      const now = new Date().toISOString();
+      setDb((prev) => {
+        const list = prev.supplierEvaluations || [];
+        const exists = list.find((e) => e.companyId === prev.activeCompanyId && e.supplierId === payload.supplierId);
+        const next = exists
+          ? list.map((e) => (e.id === exists.id ? { ...e, ...payload, updatedAt: now } : e))
+          : [{ ...payload, id: createId('sev'), companyId: prev.activeCompanyId, updatedAt: now }, ...list];
+        return appendAudit({ ...prev, supplierEvaluations: next }, 'EVALUAR', 'Proveedor', payload.supplierId, `Calidad ${payload.qualityScore}/5 · Entrega ${payload.deliveryScore}/5 · Precio ${payload.priceScore}/5`);
+      });
+      notify('Evaluación de proveedor guardada.');
+    },
+    [notify, isOnline]
+  );
+
+  const setPurchaseApproval = useCallback(
+    (purchaseId: string, approvalStatus: 'Aprobada' | 'Rechazada') => {
+      setDb((prev) => {
+        const actor = prev.users.find((u) => u.id === prev.activeUserId)?.name || 'Usuario';
+        return appendAudit(
+          {
+            ...prev,
+            purchases: prev.purchases.map((p) =>
+              p.id === purchaseId
+                ? {
+                    ...p,
+                    approvalStatus,
+                    approvedBy: actor,
+                    status: approvalStatus === 'Rechazada' ? ('Cancelada' as PurchaseStatus) : p.status,
+                  }
+                : p
+            ),
+          },
+          approvalStatus.toUpperCase(),
+          'Orden de compra',
+          purchaseId,
+          `Por ${actor}`
+        );
+      });
+      notify(`Orden ${approvalStatus.toLowerCase()}.`);
+    },
+    [notify, isOnline]
+  );
+
+  // Tasks
+  const saveTask = useCallback(
+    (payload: Omit<BusinessTask, 'id' | 'companyId' | 'createdAt' | 'createdBy'> & { id?: string }) => {
+      setDb((prev) => {
+        const actor = prev.users.find((u) => u.id === prev.activeUserId)?.name || 'Usuario';
+        const list = prev.tasks || [];
+        const next = payload.id
+          ? list.map((t) => (t.id === payload.id ? { ...t, ...payload } : t))
+          : [
+              {
+                ...payload,
+                id: createId('tsk'),
+                companyId: prev.activeCompanyId,
+                createdBy: actor,
+                source: 'manual' as const,
+                createdAt: new Date().toISOString(),
+              },
+              ...list,
+            ];
+        return appendAudit({ ...prev, tasks: next }, payload.id ? 'ACTUALIZAR' : 'CREAR', 'Tarea', payload.title, `Asignada a ${payload.assigneeName}`);
+      });
+      notify('Tarea guardada.');
+    },
+    [notify, isOnline]
+  );
+
+  const updateTaskStatus = useCallback(
+    (taskId: string, status: TaskStatus) => {
+      setDb((prev) => ({
+        ...prev,
+        tasks: (prev.tasks || []).map((t) =>
+          t.id === taskId ? { ...t, status, completedAt: status === 'Completada' ? new Date().toISOString() : undefined } : t
+        ),
+      }));
+      notify(`Tarea marcada como ${status.toLowerCase()}.`);
+    },
+    [notify]
+  );
+
+  const deleteTask = useCallback(
+    (taskId: string) => {
+      setDb((prev) => ({ ...prev, tasks: (prev.tasks || []).filter((t) => t.id !== taskId) }));
+      notify('Tarea eliminada.');
+    },
+    [notify]
+  );
+
+  // CRM
+  const saveCrmLead = useCallback(
+    (payload: Omit<CrmLead, 'id' | 'companyId' | 'createdAt' | 'activities'> & { id?: string }) => {
+      setDb((prev) => {
+        const list = prev.crmLeads || [];
+        const next = payload.id
+          ? list.map((l) => (l.id === payload.id ? { ...l, ...payload } : l))
+          : [
+              {
+                ...payload,
+                id: createId('crm'),
+                companyId: prev.activeCompanyId,
+                activities: [
+                  {
+                    id: createId('act'),
+                    at: new Date().toISOString(),
+                    note: 'Prospecto registrado en CRM.',
+                    userName: prev.users.find((u) => u.id === prev.activeUserId)?.name || 'Usuario',
+                  },
+                ],
+                createdAt: new Date().toISOString(),
+              },
+              ...list,
+            ];
+        return appendAudit({ ...prev, crmLeads: next }, payload.id ? 'ACTUALIZAR' : 'CREAR', 'CRM', payload.name, `Etapa: ${payload.stage}`);
+      });
+      notify('Prospecto guardado.');
+    },
+    [notify, isOnline]
+  );
+
+  const moveCrmStage = useCallback((leadId: string, stage: CrmStage) => {
+    setDb((prev) => ({
+      ...prev,
+      crmLeads: (prev.crmLeads || []).map((l) => (l.id === leadId ? { ...l, stage } : l)),
+    }));
+  }, []);
+
+  const addCrmActivity = useCallback(
+    (leadId: string, note: string) => {
+      if (!note.trim()) return;
+      setDb((prev) => {
+        const actor = prev.users.find((u) => u.id === prev.activeUserId)?.name || 'Usuario';
+        return {
+          ...prev,
+          crmLeads: (prev.crmLeads || []).map((l) =>
+            l.id === leadId
+              ? {
+                  ...l,
+                  activities: [{ id: createId('act'), at: new Date().toISOString(), note: note.trim(), userName: actor }, ...l.activities],
+                }
+              : l
+          ),
+        };
+      });
+      notify('Seguimiento registrado.');
+    },
+    [notify]
+  );
+
+  const convertLeadToCustomer = useCallback(
+    (leadId: string) => {
+      setDb((prev) => {
+        const lead = (prev.crmLeads || []).find((l) => l.id === leadId);
+        if (!lead || lead.convertedCustomerId) return prev;
+        const customerId = createId('cus');
+        const customer: Customer = {
+          id: customerId,
+          companyId: prev.activeCompanyId,
+          name: lead.companyName ? `${lead.name} (${lead.companyName})` : lead.name,
+          identification: '',
+          phone: lead.phone,
+          email: lead.email,
+          address: '',
+          notes: `Convertido desde CRM · Interés: ${lead.interest}`,
+          segment: 'Nuevo',
+          pointsBalance: 0,
+          active: true,
+          createdAt: new Date().toISOString(),
+        };
+        return appendAudit(
+          {
+            ...prev,
+            customers: [customer, ...prev.customers],
+            crmLeads: (prev.crmLeads || []).map((l) =>
+              l.id === leadId ? { ...l, stage: 'Ganado', convertedCustomerId: customerId } : l
+            ),
+          },
+          'CONVERSION',
+          'CRM',
+          lead.name,
+          'Convertido a cliente registrado.'
+        );
+      });
+      notify('Prospecto convertido en cliente.');
+    },
+    [notify, isOnline]
+  );
+
+  const deleteCrmLead = useCallback(
+    (leadId: string) => {
+      setDb((prev) => ({ ...prev, crmLeads: (prev.crmLeads || []).filter((l) => l.id !== leadId) }));
+      notify('Prospecto eliminado.');
+    },
+    [notify]
+  );
+
+  // Quotations
+  const saveQuotation = useCallback(
+    (payload: Omit<Quotation, 'id' | 'number' | 'companyId' | 'createdAt' | 'createdBy'>) => {
+      setDb((prev) => {
+        const list = prev.quotations || [];
+        const nextNum = 101 + list.filter((q) => q.companyId === prev.activeCompanyId).length;
+        const quotation: Quotation = {
+          ...payload,
+          id: createId('quo'),
+          number: `COT-${nextNum}`,
+          companyId: prev.activeCompanyId,
+          createdBy: prev.users.find((u) => u.id === prev.activeUserId)?.name || 'Usuario',
+          createdAt: new Date().toISOString(),
+        };
+        return appendAudit(
+          { ...prev, quotations: [quotation, ...list] },
+          'CREAR',
+          'Cotización',
+          quotation.number,
+          `${quotation.customerName} — ${quotation.total}`
+        );
+      });
+      notify('Cotización creada.');
+    },
+    [notify, isOnline]
+  );
+
+  const updateQuotationStatus = useCallback(
+    (quotationId: string, status: QuotationStatus) => {
+      setDb((prev) => ({
+        ...prev,
+        quotations: (prev.quotations || []).map((q) => (q.id === quotationId ? { ...q, status } : q)),
+      }));
+      notify(`Cotización marcada como ${status.toLowerCase()}.`);
+    },
+    [notify]
+  );
+
+  const convertQuotationToSale = useCallback(
+    (quotationId: string, accountId: string, method: PaymentMethodType) => {
+      const q = (db.quotations || []).find((x) => x.id === quotationId);
+      if (!q || q.convertedSaleId) {
+        notify('Esta cotización ya fue convertida o no existe.', 'error');
+        return null;
+      }
+      const created = registerSale({
+        idempotencyKey: `quo_${q.id}`,
+        branchId: q.branchId,
+        customerId: q.customerId,
+        customerName: q.customerName,
+        sellerId: activeUser?.id || 'usr',
+        sellerName: activeUser?.name || q.createdBy,
+        items: q.items.map((it) => ({
+          productId: it.productId,
+          productName: it.productName,
+          sku: it.sku,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          unitCost: it.unitCost,
+          discount: it.discount,
+          total: it.total,
+        })),
+        discount: q.discount,
+        payments: [{ method, accountId, amount: q.total }],
+        notes: `Convertida desde ${q.number}`,
+        channel: 'Manual',
+      });
+      if (created) {
+        setDb((prev) => ({
+          ...prev,
+          quotations: (prev.quotations || []).map((x) =>
+            x.id === quotationId ? { ...x, status: 'Aceptada', convertedSaleId: created.id } : x
+          ),
+        }));
+      }
+      return created;
+    },
+    [db.quotations, registerSale, notify, activeUser?.id, activeUser?.name]
+  );
+
+  const deleteQuotation = useCallback(
+    (quotationId: string) => {
+      setDb((prev) => ({ ...prev, quotations: (prev.quotations || []).filter((q) => q.id !== quotationId) }));
+      notify('Cotización eliminada.');
+    },
+    [notify]
+  );
+
+  // Financial Calendar
+  const saveCalendarEvent = useCallback(
+    (payload: Omit<CalendarEvent, 'id' | 'companyId' | 'createdAt'> & { id?: string }) => {
+      setDb((prev) => {
+        const list = prev.calendarEvents || [];
+        const next = payload.id
+          ? list.map((e) => (e.id === payload.id ? { ...e, ...payload } : e))
+          : [{ ...payload, id: createId('cal'), companyId: prev.activeCompanyId, createdAt: new Date().toISOString() }, ...list];
+        return appendAudit({ ...prev, calendarEvents: next }, payload.id ? 'ACTUALIZAR' : 'CREAR', 'Calendario', payload.title, `${payload.kind} · ${payload.date}`);
+      });
+      notify('Evento financiero guardado.');
+    },
+    [notify, isOnline]
+  );
+
+  const toggleCalendarEvent = useCallback((id: string) => {
+    setDb((prev) => ({
+      ...prev,
+      calendarEvents: (prev.calendarEvents || []).map((e) => (e.id === id ? { ...e, completed: !e.completed } : e)),
+    }));
+  }, []);
+
+  const deleteCalendarEvent = useCallback(
+    (id: string) => {
+      setDb((prev) => ({ ...prev, calendarEvents: (prev.calendarEvents || []).filter((e) => e.id !== id) }));
+      notify('Evento eliminado.');
+    },
+    [notify]
+  );
+
+  // Business Goals
+  const saveBusinessGoal = useCallback(
+    (payload: Omit<BusinessGoal, 'id' | 'companyId' | 'createdAt'> & { id?: string }) => {
+      setDb((prev) => {
+        const list = prev.businessGoals || [];
+        const next = payload.id
+          ? list.map((g) => (g.id === payload.id ? { ...g, ...payload } : g))
+          : [{ ...payload, id: createId('gol'), companyId: prev.activeCompanyId, createdAt: new Date().toISOString() }, ...list];
+        return appendAudit({ ...prev, businessGoals: next }, payload.id ? 'ACTUALIZAR' : 'CREAR', 'Meta', payload.name, `Objetivo: ${payload.targetAmount}`);
+      });
+      notify('Objetivo empresarial guardado.');
+    },
+    [notify, isOnline]
+  );
+
+  const deleteBusinessGoal = useCallback(
+    (id: string) => {
+      setDb((prev) => ({ ...prev, businessGoals: (prev.businessGoals || []).filter((g) => g.id !== id) }));
+      notify('Objetivo eliminado.');
+    },
+    [notify]
+  );
+
   return {
     db,
     activeCompany,
@@ -2095,7 +2817,9 @@ export function useErpStore(isOnline: boolean) {
     deleteDepartment,
     registerInventoryMovement,
     saveCustomer,
+    adjustCustomerPoints,
     saveSupplier,
+    saveSupplierEvaluation,
     saveBranch,
     saveEmployee,
     saveUserMember,
@@ -2110,6 +2834,7 @@ export function useErpStore(isOnline: boolean) {
     closeCashRegister,
     createPurchase,
     receivePurchase,
+    setPurchaseApproval,
     recordTransaction,
     registerEmployeeExpense,
     payEmployeeExpense,
@@ -2123,6 +2848,32 @@ export function useErpStore(isOnline: boolean) {
     clearAiMessages,
     saveSimulation,
     deleteSimulation,
+    createBackupSnapshot,
+    restoreBackupSnapshot,
+    deleteBackupSnapshot,
+    saveAutomationRule,
+    toggleAutomationRule,
+    deleteAutomationRule,
+    runAutomationChecks,
+    saveBudget,
+    deleteBudget,
+    saveTask,
+    updateTaskStatus,
+    deleteTask,
+    saveCrmLead,
+    moveCrmStage,
+    addCrmActivity,
+    convertLeadToCustomer,
+    deleteCrmLead,
+    saveQuotation,
+    updateQuotationStatus,
+    convertQuotationToSale,
+    deleteQuotation,
+    saveCalendarEvent,
+    toggleCalendarEvent,
+    deleteCalendarEvent,
+    saveBusinessGoal,
+    deleteBusinessGoal,
     exportBackupJson,
     importBackupJson,
   };

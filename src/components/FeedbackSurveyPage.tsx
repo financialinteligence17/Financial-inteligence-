@@ -11,6 +11,10 @@ export function FeedbackSurveyPage() {
   const branchName = params.get('sucursal') || '';
 
   const [rating, setRating] = useState(5);
+  const [serviceRating, setServiceRating] = useState(5);
+  const [qualityRating, setQualityRating] = useState(5);
+  const [speedRating, setSpeedRating] = useState(5);
+  const [priceRating, setPriceRating] = useState(5);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -29,7 +33,11 @@ export function FeedbackSurveyPage() {
       `Empresa: ${companyName}`,
       branchName ? `Sucursal: ${branchName}` : null,
       saleNumber ? `Comprobante: ${saleNumber}` : null,
-      `Calificación: ${rating} de 5 estrellas`,
+      `Experiencia general: ${rating} de 5 estrellas`,
+      `Atención al cliente: ${serviceRating}/5`,
+      `Calidad del producto: ${qualityRating}/5`,
+      `Velocidad del servicio: ${speedRating}/5`,
+      `Precios: ${priceRating}/5`,
       selectedTags.length > 0 ? `Aspectos: ${selectedTags.join(', ')}` : null,
       `Cliente: ${customerName.trim() || 'Anónimo'}`,
       customerEmail.trim() ? `Correo cliente: ${customerEmail.trim()}` : null,
@@ -40,7 +48,7 @@ export function FeedbackSurveyPage() {
       .filter((line): line is string => line !== null)
       .join('\n');
     return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  }, [companyName, branchName, saleNumber, rating, selectedTags, customerName, customerEmail, comment]);
+  }, [companyName, branchName, saleNumber, rating, serviceRating, qualityRating, speedRating, priceRating, selectedTags, customerName, customerEmail, comment]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,6 +63,10 @@ export function FeedbackSurveyPage() {
           companyName,
           branchName,
           rating,
+          serviceRating,
+          qualityRating,
+          speedRating,
+          priceRating,
           tags: selectedTags,
           customerName,
           customerEmail,
@@ -144,6 +156,33 @@ export function FeedbackSurveyPage() {
                 ))}
               </div>
               <p className="mt-1 font-medium text-slate-500">{rating} de 5 estrellas</p>
+            </div>
+
+            {/* 4 detailed criteria */}
+            <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 sm:grid-cols-2">
+              {[
+                { label: 'Atención al cliente', val: serviceRating, set: setServiceRating },
+                { label: 'Calidad del producto', val: qualityRating, set: setQualityRating },
+                { label: 'Velocidad del servicio', val: speedRating, set: setSpeedRating },
+                { label: 'Precios', val: priceRating, set: setPriceRating },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2">
+                  <span className="text-[11px] font-medium text-slate-700">{row.label}</span>
+                  <div className="flex items-center gap-0.5">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => row.set(s)}
+                        aria-label={`${row.label}: ${s}`}
+                        className="p-0.5"
+                      >
+                        <Star className={`h-4 w-4 ${s <= row.val ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
 
             {/* Aspect tags */}

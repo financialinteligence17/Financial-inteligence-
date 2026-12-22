@@ -198,6 +198,10 @@ REGLAS ESTRICTAS:
     companyName: string;
     branchName: string;
     rating: number;
+    serviceRating: number;
+    qualityRating: number;
+    speedRating: number;
+    priceRating: number;
     tags: string[];
     customerName: string;
     customerEmail: string;
@@ -208,10 +212,27 @@ REGLAS ESTRICTAS:
 
   const FEEDBACK_TARGET_EMAIL = process.env.FEEDBACK_EMAIL?.trim() || 'smartsolutionsbusiness.web@gmail.com';
   const feedbackStore: CustomerFeedbackEntry[] = [];
+  const clampStar = (v: unknown, fallback: number) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n >= 1 && n <= 5 ? n : fallback;
+  };
 
   app.post('/api/feedback', (req: Request, res: Response) => {
     try {
-      const { saleNumber, companyName, branchName, rating, tags, customerName, customerEmail, comment } = req.body ?? {};
+      const {
+        saleNumber,
+        companyName,
+        branchName,
+        rating,
+        serviceRating,
+        qualityRating,
+        speedRating,
+        priceRating,
+        tags,
+        customerName,
+        customerEmail,
+        comment,
+      } = req.body ?? {};
       const numRating = Math.round(Number(rating));
       if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
         res.status(400).json({ error: 'Selecciona una calificación entre 1 y 5 estrellas.' });
@@ -224,6 +245,10 @@ REGLAS ESTRICTAS:
         companyName: typeof companyName === 'string' ? companyName.slice(0, 120) : 'FINANCIAL INTELLIGENCE',
         branchName: typeof branchName === 'string' ? branchName.slice(0, 120) : '',
         rating: numRating,
+        serviceRating: clampStar(serviceRating, numRating),
+        qualityRating: clampStar(qualityRating, numRating),
+        speedRating: clampStar(speedRating, numRating),
+        priceRating: clampStar(priceRating, numRating),
         tags: Array.isArray(tags) ? tags.filter((t): t is string => typeof t === 'string').slice(0, 10) : [],
         customerName: typeof customerName === 'string' ? customerName.trim().slice(0, 120) : 'Anónimo',
         customerEmail: typeof customerEmail === 'string' ? customerEmail.trim().slice(0, 160) : '',
@@ -246,10 +271,20 @@ REGLAS ESTRICTAS:
     }
   });
 
-  app.get('/api/feedback', (_req: Request, res: Response) => {
+  app.get('/api/feedback', (req: Request, res: Response) => {
+    const companyFilter = typeof req.query.company === 'string' ? req.query.company.trim().toLowerCase() : '';
+    const branchFilter = typeof req.query.branch === 'string' ? req.query.branch.trim().toLowerCase() : '';
+    const items = feedbackStore
+      .filter((it) => {
+        if (companyFilter && it.companyName.toLowerCase() !== companyFilter) return false;
+        if (branchFilter && branchFilter !== 'all' && it.branchName.toLowerCase() !== branchFilter) return false;
+        return true;
+      })
+      .slice(0, 200);
     res.json({
       targetEmail: FEEDBACK_TARGET_EMAIL,
-      items: feedbackStore.slice(0, 100),
+      items,
+      storageNotice: 'Las respuestas en el servidor se conservan en memoria mientras el servicio esté activo.',
     });
   });
 
