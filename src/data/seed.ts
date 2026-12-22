@@ -108,6 +108,50 @@ export function createEmptyCompanyBundle(params: {
   return { company, branch, owner, cashAccount };
 }
 
+export const EMPTY_COMPANY_ID = 'cmp_initial_empty';
+
+export function createEmptyDatabase(): ErpDatabaseState {
+  const bundle = createEmptyCompanyBundle({
+    companyId: EMPTY_COMPANY_ID,
+    name: 'Mi Empresa',
+    ownerName: 'Propietario',
+    ownerEmail: 'admin@miempresa.com',
+    currency: 'COP',
+    country: 'Colombia',
+  });
+
+  return {
+    activeCompanyId: bundle.company.id,
+    activeUserId: bundle.owner.id,
+    activeBranchId: 'all',
+    companies: [bundle.company],
+    branches: [bundle.branch],
+    users: [bundle.owner],
+    categories: [],
+    departments: [],
+    products: [],
+    inventoryMovements: [],
+    suppliers: [],
+    purchases: [],
+    customers: [],
+    employees: [],
+    employeeExpenses: [],
+    accounts: [bundle.cashAccount],
+    transactions: [],
+    receivablesPayables: [],
+    sales: [],
+    pendingSales: [],
+    cashRegisters: [],
+    webIntegrations: [],
+    webOrders: [],
+    syncLogs: [],
+    auditLogs: [],
+    aiMessagesByCompany: {},
+    savedSimulations: [],
+    offlineQueue: [],
+  };
+}
+
 export function createDemoDatabase(): ErpDatabaseState {
   const companyId = 'cmp_demo_01';
 

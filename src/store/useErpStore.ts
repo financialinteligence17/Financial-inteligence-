@@ -33,23 +33,86 @@ import {
   WebIntegration,
   WebOrder,
 } from '../types/erp';
-import { createDemoDatabase, createEmptyCompanyBundle } from '../data/seed';
+import { createEmptyCompanyBundle, createEmptyDatabase, EMPTY_COMPANY_ID } from '../data/seed';
 import { createId, generateToken, toIsoDateInput } from '../utils/format';
 import { getDefaultPermissionsForRole } from '../utils/permissions';
 
 const STORAGE_KEY = 'financial_intelligence_db_v1';
 
+function stripDemoCompanies(state: ErpDatabaseState): ErpDatabaseState {
+  const demoIds = new Set(
+    state.companies
+      .filter((c) => c.id === 'cmp_demo_01' || c.isDemoData)
+      .map((c) => c.id)
+  );
+  if (demoIds.size === 0) return state;
+
+  const remainingCompanies = state.companies.filter((c) => !demoIds.has(c.id));
+  if (remainingCompanies.length === 0) {
+    return createEmptyDatabase();
+  }
+
+  const keep = <T extends { companyId: string }>(arr?: T[]): T[] =>
+    Array.isArray(arr) ? arr.filter((item) => !demoIds.has(item.companyId)) : [];
+
+  const nextActiveCompanyId = demoIds.has(state.activeCompanyId)
+    ? remainingCompanies[0].id
+    : state.activeCompanyId;
+  const remainingUsers = keep(state.users);
+  const nextActiveUserId =
+    remainingUsers.find((u) => u.id === state.activeUserId && u.companyId === nextActiveCompanyId)?.id ||
+    remainingUsers.find((u) => u.companyId === nextActiveCompanyId)?.id ||
+    remainingUsers[0]?.id ||
+    state.activeUserId;
+
+  const nextAiMessages: Record<string, AiConversationMessage[]> = {};
+  for (const [cid, msgs] of Object.entries(state.aiMessagesByCompany || {})) {
+    if (!demoIds.has(cid)) nextAiMessages[cid] = msgs;
+  }
+
+  return {
+    ...state,
+    activeCompanyId: nextActiveCompanyId,
+    activeUserId: nextActiveUserId,
+    activeBranchId: demoIds.has(state.activeCompanyId) ? 'all' : state.activeBranchId,
+    companies: remainingCompanies,
+    branches: keep(state.branches),
+    users: remainingUsers,
+    categories: keep(state.categories),
+    departments: keep(state.departments),
+    products: keep(state.products),
+    inventoryMovements: keep(state.inventoryMovements),
+    suppliers: keep(state.suppliers),
+    purchases: keep(state.purchases),
+    customers: keep(state.customers),
+    employees: keep(state.employees),
+    employeeExpenses: keep(state.employeeExpenses),
+    accounts: keep(state.accounts),
+    transactions: keep(state.transactions),
+    receivablesPayables: keep(state.receivablesPayables),
+    sales: keep(state.sales),
+    pendingSales: keep(state.pendingSales),
+    cashRegisters: keep(state.cashRegisters),
+    webIntegrations: keep(state.webIntegrations),
+    webOrders: keep(state.webOrders),
+    syncLogs: keep(state.syncLogs),
+    auditLogs: keep(state.auditLogs),
+    savedSimulations: keep(state.savedSimulations),
+    aiMessagesByCompany: nextAiMessages,
+  };
+}
+
 function loadState(): ErpDatabaseState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDemoDatabase();
+    if (!raw) return createEmptyDatabase();
     const parsed = JSON.parse(raw) as ErpDatabaseState;
     if (!parsed || !Array.isArray(parsed.companies) || parsed.companies.length === 0) {
-      return createDemoDatabase();
+      return createEmptyDatabase();
     }
-    return parsed;
+    return stripDemoCompanies(parsed);
   } catch {
-    return createDemoDatabase();
+    return createEmptyDatabase();
   }
 }
 
@@ -239,24 +302,36 @@ export function useErpStore(isOnline: boolean) {
         ...bundle.cashAccount,
         balance: Math.max(0, Number(payload.initialCashBalance) || 0),
       };
-      setDb((prev) =>
-        appendAudit(
+      setDb((prev) => {
+        const onlyEmptyPlaceholder =
+          prev.companies.length === 1 && prev.companies[0].id === EMPTY_COMPANY_ID;
+        const baseCompanies = onlyEmptyPlaceholder ? [] : prev.companies;
+        const baseBranches = onlyEmptyPlaceholder
+          ? prev.branches.filter((b) => b.companyId !== EMPTY_COMPANY_ID)
+          : prev.branches;
+        const baseUsers = onlyEmptyPlaceholder
+          ? prev.users.filter((u) => u.companyId !== EMPTY_COMPANY_ID)
+          : prev.users;
+        const baseAccounts = onlyEmptyPlaceholder
+          ? prev.accounts.filter((a) => a.companyId !== EMPTY_COMPANY_ID)
+          : prev.accounts;
+        return appendAudit(
           {
             ...prev,
             activeCompanyId: companyId,
             activeUserId: bundle.owner.id,
             activeBranchId: 'all',
-            companies: [...prev.companies, company],
-            branches: [...prev.branches, branch],
-            users: [...prev.users, bundle.owner],
-            accounts: [...prev.accounts, cashAccount],
+            companies: [...baseCompanies, company],
+            branches: [...baseBranches, branch],
+            users: [...baseUsers, bundle.owner],
+            accounts: [...baseAccounts, cashAccount],
           },
           'CREAR',
           'Empresa',
           company.name,
           'Nueva empresa creada en espacio aislado.'
-        )
-      );
+        );
+      });
       notify(`Empresa "${company.name}" creada con éxito.`);
     },
     [notify, isOnline]
@@ -1995,12 +2070,6 @@ export function useErpStore(isOnline: boolean) {
     [notify]
   );
 
-  const resetDemoDatabase = useCallback(() => {
-    const fresh = createDemoDatabase();
-    setDb(fresh);
-    notify('Datos de demostración restaurados.');
-  }, [notify]);
-
   return {
     db,
     activeCompany,
@@ -2052,6 +2121,5 @@ export function useErpStore(isOnline: boolean) {
     deleteSimulation,
     exportBackupJson,
     importBackupJson,
-    resetDemoDatabase,
   };
 }

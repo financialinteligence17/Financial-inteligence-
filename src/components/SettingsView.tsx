@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, CheckCircle2, Download, ImagePlus, MonitorDown, Plus, RotateCcw, Terminal, Trash2, Upload } from 'lucide-react';
+import { Building2, CheckCircle2, Download, ImagePlus, MonitorDown, Plus, Terminal, Trash2, Upload } from 'lucide-react';
 import { AuditLog, Company } from '../types/erp';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { formatDateTime } from '../utils/format';
@@ -89,7 +89,6 @@ interface SettingsViewProps {
   }) => void;
   onExportBackup: () => void;
   onImportBackup: (json: string) => void;
-  onResetDemo: () => void;
 }
 
 export function SettingsView({
@@ -101,7 +100,6 @@ export function SettingsView({
   onCreateCompany,
   onExportBackup,
   onImportBackup,
-  onResetDemo,
 }: SettingsViewProps) {
   const [name, setName] = useState(activeCompany.name);
   const [tradeId, setTradeId] = useState(activeCompany.tradeId);
@@ -349,14 +347,6 @@ export function SettingsView({
                 e.target.value = '';
               }}
             />
-            <button
-              type="button"
-              onClick={onResetDemo}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-medium text-amber-800 hover:bg-amber-100"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Restaurar demo
-            </button>
           </div>
         </div>
 

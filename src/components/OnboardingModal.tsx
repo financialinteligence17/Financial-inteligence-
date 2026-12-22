@@ -30,7 +30,6 @@ export interface OnboardingCompanyPayload {
 interface OnboardingModalProps {
   open: boolean;
   onCreateCompany: (payload: OnboardingCompanyPayload) => void;
-  onSkipDemo: () => void;
 }
 
 const CURRENCIES = [
@@ -40,7 +39,7 @@ const CURRENCIES = [
   { code: 'EUR', label: 'EUR — Euro' },
 ];
 
-export function OnboardingModal({ open, onCreateCompany, onSkipDemo }: OnboardingModalProps) {
+export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState('');
@@ -401,15 +400,7 @@ export function OnboardingModal({ open, onCreateCompany, onSkipDemo }: Onboardin
             </div>
 
             {/* Acciones */}
-            <div className="flex flex-col-reverse items-stretch gap-2.5 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={onSkipDemo}
-                className="rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
-              >
-                Explorar primero con datos de demostración
-              </button>
-
+            <div className="flex flex-col items-stretch border-t border-slate-100 pt-4 sm:items-end">
               <button
                 type="submit"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-300"

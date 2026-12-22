@@ -419,7 +419,6 @@ export default function App() {
             onCreateCompany={store.createCompany}
             onExportBackup={store.exportBackupJson}
             onImportBackup={store.importBackupJson}
-            onResetDemo={store.resetDemoDatabase}
           />
         );
     }
@@ -484,7 +483,6 @@ export default function App() {
           completeOnboarding();
           setActiveModule('dashboard');
         }}
-        onSkipDemo={completeOnboarding}
       />
 
       {store.toast && (
