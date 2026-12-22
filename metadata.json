@@ -1,0 +1,6 @@
+{
+  "name": "FINANCIAL INTELLIGENCE",
+  "description": "Plataforma empresarial para gestionar ventas, punto de venta, inventario, compras, gastos, clientes, empleados, sucursales, estadísticas e inteligencia artificial.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
