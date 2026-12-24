@@ -61,6 +61,36 @@
     width: 100% !important;
     max-width: 100% !important;
   }
+
+  /* Isolated thermal receipt mode: hides entire ERP layout so paper ends right after the ticket */
+  html.printing-receipt,
+  body.printing-receipt {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body.printing-receipt > *:not(#receipt-print-mount) {
+    display: none !important;
+  }
+  body.printing-receipt #receipt-print-mount {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
+
+#receipt-print-mount {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
