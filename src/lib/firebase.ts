@@ -1,13 +1,19 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export const FIREBASE_AUTH_PROVIDERS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/providers`;
 
 export enum OperationType {
   CREATE = 'create',
@@ -80,8 +86,36 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-export async function signInWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
+/**
+ * Converts a friendly owner name (e.g. "María López") into a deterministic
+ * Firebase Auth email identifier. If the user types a real email, uses it directly.
+ */
+export function ownerNameToAuthEmail(ownerName: string): string {
+  const trimmed = ownerName.trim().toLowerCase();
+  if (trimmed.includes('@')) {
+    return trimmed;
+  }
+  const normalized = trimmed
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 60);
+  return `${normalized || 'propietario'}@propietario.finintel.local`;
+}
+
+export async function registerOwnerAccount(ownerName: string, password: string) {
+  const cleanName = ownerName.trim();
+  const email = ownerNameToAuthEmail(cleanName);
+  const credential = await createUserWithEmailAndPassword(auth, email, password);
+  await updateProfile(credential.user, { displayName: cleanName });
+  return credential.user;
+}
+
+export async function signInOwnerAccount(ownerName: string, password: string) {
+  const email = ownerNameToAuthEmail(ownerName);
+  const credential = await signInWithEmailAndPassword(auth, email, password);
+  return credential.user;
 }
 
 export async function signOutUser() {

@@ -693,7 +693,7 @@ function AuthenticatedApp({ cloudUser }: { cloudUser: User }) {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onGoToPos={() => setActiveModule('pos')}
           cloudStatus={store.cloudStatus}
-          userEmail={cloudUser.email}
+          userEmail={cloudUser.displayName || activeUser.name}
           onSignOut={() => {
             void signOutUser();
           }}

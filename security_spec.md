@@ -3,7 +3,7 @@
 ## 1. Data Invariants
 1. Every business workspace lives strictly under `/users/{userId}` where `userId == request.auth.uid`.
 2. No user can read, list, create, update, or delete another user's workspace, ERP records, or AI threads.
-3. All write operations require `request.auth != null && request.auth.token.email_verified == true`.
+3. All read and write operations require `request.auth != null && request.auth.uid == userId` (cryptographic Firebase Auth UID; email strings are never trusted for authorization).
 4. `/users/{userId}` cannot be listed (`allow list: if false;`) to prevent account enumeration or PII leaks.
 5. Every subcollection document (`records`, `aiThreads`) enforces the Master Gate (`exists(/databases/$(database)/documents/users/$(userId))`).
 6. Every document ID path variable (`userId`, `recordKey`, `companyId`) is validated with `isValidId()`.

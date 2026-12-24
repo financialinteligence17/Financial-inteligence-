@@ -12,16 +12,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isVerifiedOwner(userId) {
-      return isVerifiedUser() && request.auth.uid == userId;
     }
 
     function isValidId(id) {
@@ -138,7 +130,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
 
-      allow create: if isVerifiedOwner(userId)
+      allow create: if isOwner(userId)
         && isValidId(userId)
         && incoming().keys().hasAll([
           'ownerId',
@@ -166,7 +158,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedOwner(userId)
+      allow update: if isOwner(userId)
         && isValidId(userId)
         && isValidUserWorkspace(incoming(), userId)
         && incoming().ownerId == existing().ownerId
@@ -182,7 +174,7 @@ service cloud.firestore {
           'updatedAt'
         ]);
 
-      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+      allow delete: if isOwner(userId) && isValidId(userId);
 
       // ---- ERP Entity Records Subcollection ----
       match /records/{recordKey} {
@@ -194,7 +186,7 @@ service cloud.firestore {
         allow list: if isOwner(userId)
           && resource.data.ownerId == request.auth.uid;
 
-        allow create: if isVerifiedOwner(userId)
+        allow create: if isOwner(userId)
           && isValidId(userId)
           && isValidId(recordKey)
           && incoming().keys().hasAll([
@@ -218,7 +210,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && hasWorkspace(userId);
 
-        allow update: if isVerifiedOwner(userId)
+        allow update: if isOwner(userId)
           && isValidId(userId)
           && isValidId(recordKey)
           && isValidErpRecord(incoming(), userId)
@@ -230,7 +222,7 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['data', 'updatedAt'])
           && hasWorkspace(userId);
 
-        allow delete: if isVerifiedOwner(userId)
+        allow delete: if isOwner(userId)
           && isValidId(userId)
           && isValidId(recordKey)
           && hasWorkspace(userId);
@@ -246,7 +238,7 @@ service cloud.firestore {
         allow list: if isOwner(userId)
           && resource.data.ownerId == request.auth.uid;
 
-        allow create: if isVerifiedOwner(userId)
+        allow create: if isOwner(userId)
           && isValidId(userId)
           && isValidId(companyId)
           && incoming().keys().hasAll([
@@ -268,7 +260,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && hasWorkspace(userId);
 
-        allow update: if isVerifiedOwner(userId)
+        allow update: if isOwner(userId)
           && isValidId(userId)
           && isValidId(companyId)
           && isValidAiThread(incoming(), userId, companyId)
@@ -279,7 +271,7 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt'])
           && hasWorkspace(userId);
 
-        allow delete: if isVerifiedOwner(userId)
+        allow delete: if isOwner(userId)
           && isValidId(userId)
           && isValidId(companyId)
           && hasWorkspace(userId);
