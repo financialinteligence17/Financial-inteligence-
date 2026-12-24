@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Download, Menu, ShoppingCart, WifiOff } from 'lucide-react';
+import { Cloud, CloudOff, Download, Loader2, LogOut, Menu, ShoppingCart, WifiOff } from 'lucide-react';
 import { Branch, Company, ModuleId, UserMember } from '../types/erp';
 import { ROLE_LABELS } from '../utils/permissions';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import type { CloudSyncStatus } from '../store/useErpStore';
 import { MODULE_TITLES } from './Sidebar';
 
 interface TopbarProps {
@@ -20,6 +21,9 @@ interface TopbarProps {
   offlineQueueCount: number;
   onOpenMobileMenu: () => void;
   onGoToPos: () => void;
+  cloudStatus?: CloudSyncStatus;
+  userEmail?: string | null;
+  onSignOut?: () => void;
 }
 
 export function Topbar({
@@ -37,6 +41,9 @@ export function Topbar({
   offlineQueueCount,
   onOpenMobileMenu,
   onGoToPos,
+  cloudStatus,
+  userEmail,
+  onSignOut,
 }: TopbarProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIosGuide, setShowIosGuide] = useState(false);
@@ -72,6 +79,39 @@ export function Topbar({
                   <span className="inline-flex items-center gap-1 font-medium text-amber-700">
                     <WifiOff className="h-3 w-3" />
                     Sin conexión{offlineQueueCount > 0 ? ` (${offlineQueueCount} pendientes)` : ''}
+                  </span>
+                </>
+              )}
+              {isOnline && cloudStatus === 'saving' && (
+                <>
+                  <span className="mx-1.5" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium text-[#1D4ED8]">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Guardando en la nube...
+                  </span>
+                </>
+              )}
+              {isOnline && cloudStatus === 'saved' && (
+                <>
+                  <span className="mx-1.5" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                    <Cloud className="h-3 w-3" />
+                    Guardado en la nube
+                  </span>
+                </>
+              )}
+              {isOnline && cloudStatus === 'error' && (
+                <>
+                  <span className="mx-1.5" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium text-red-700">
+                    <CloudOff className="h-3 w-3" />
+                    Error al guardar
                   </span>
                 </>
               )}
@@ -151,6 +191,19 @@ export function Topbar({
             >
               <ShoppingCart className="h-3.5 w-3.5" />
               <span>Abrir POS</span>
+            </button>
+          )}
+
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              title={userEmail ? `Cerrar sesión (${userEmail})` : 'Cerrar sesión'}
+              aria-label="Cerrar sesión"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Salir</span>
             </button>
           )}
         </div>

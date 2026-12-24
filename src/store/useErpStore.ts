@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   Account,
   AiConversationMessage,
@@ -52,8 +53,15 @@ import {
 import { createEmptyCompanyBundle, createEmptyDatabase, EMPTY_COMPANY_ID } from '../data/seed';
 import { createId, generateToken, toIsoDateInput } from '../utils/format';
 import { getDefaultPermissionsForRole } from '../utils/permissions';
+import {
+  createEmptySnapshot,
+  loadWorkspaceFromCloud,
+  saveWorkspaceDiffToCloud,
+} from '../lib/cloudSync';
+import { isQuotaExceededError } from '../lib/firebase';
 
 const STORAGE_KEY = 'financial_intelligence_db_v1';
+const getScopedStorageKey = (uid?: string) => (uid ? `${STORAGE_KEY}_${uid}` : STORAGE_KEY);
 
 function stripDemoCompanies(state: ErpDatabaseState): ErpDatabaseState {
   const demoIds = new Set(
@@ -118,9 +126,10 @@ function stripDemoCompanies(state: ErpDatabaseState): ErpDatabaseState {
   };
 }
 
-function loadState(): ErpDatabaseState {
+function loadState(uid?: string): ErpDatabaseState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const key = getScopedStorageKey(uid);
+    const raw = window.localStorage.getItem(key) || (uid ? window.localStorage.getItem(STORAGE_KEY) : null);
     if (!raw) return createEmptyDatabase();
     const parsed = JSON.parse(raw) as ErpDatabaseState;
     if (!parsed || !Array.isArray(parsed.companies) || parsed.companies.length === 0) {
@@ -132,17 +141,21 @@ function loadState(): ErpDatabaseState {
   }
 }
 
-export function useErpStore(isOnline: boolean) {
-  const [db, setDb] = useState<ErpDatabaseState>(() => loadState());
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+export type CloudSyncStatus = 'local' | 'loading' | 'saving' | 'saved' | 'error';
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-    } catch {
-      // Ignore quota errors in restricted browsing contexts
-    }
-  }, [db]);
+export function useErpStore(isOnline: boolean, cloudUser: User | null = null) {
+  const uid = cloudUser?.uid;
+  const [db, setDb] = useState<ErpDatabaseState>(() => loadState(uid));
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>(cloudUser ? 'loading' : 'local');
+  const [cloudReady, setCloudReady] = useState<boolean>(!cloudUser);
+  const [hasCloudCompany, setHasCloudCompany] = useState<boolean>(false);
+
+  const snapshotRef = useRef(createEmptySnapshot());
+  const workspaceExistsRef = useRef(false);
+  const hydratedUidRef = useRef<string | null>(null);
+  const savingRef = useRef(false);
+  const pendingSaveRef = useRef(false);
 
   const notify = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
@@ -150,6 +163,133 @@ export function useErpStore(isOnline: boolean) {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3600);
   }, []);
+
+  // Persist locally scoped per authenticated user for instant reload & offline resilience
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(getScopedStorageKey(uid), JSON.stringify(db));
+    } catch {
+      // Ignore quota errors in restricted browsing contexts
+    }
+  }, [db, uid]);
+
+  // Hydrate workspace from Firestore once per signed-in user
+  useEffect(() => {
+    if (!cloudUser) {
+      hydratedUidRef.current = null;
+      snapshotRef.current = createEmptySnapshot();
+      workspaceExistsRef.current = false;
+      setCloudStatus('local');
+      setCloudReady(true);
+      setHasCloudCompany(false);
+      return;
+    }
+
+    if (hydratedUidRef.current === cloudUser.uid) return;
+    let cancelled = false;
+    setCloudReady(false);
+    setCloudStatus('loading');
+
+    (async () => {
+      try {
+        const result = await loadWorkspaceFromCloud(cloudUser);
+        if (cancelled) return;
+        snapshotRef.current = result.snapshot;
+        workspaceExistsRef.current = result.workspaceExists;
+        hydratedUidRef.current = cloudUser.uid;
+
+        if (result.state) {
+          setDb(result.state);
+          const hasNamedCompany = result.state.companies.some(
+            (c) => c.id !== EMPTY_COMPANY_ID || c.name.trim() !== ''
+          );
+          setHasCloudCompany(
+            hasNamedCompany ||
+              result.state.products.length > 0 ||
+              result.state.sales.length > 0
+          );
+          setCloudStatus('saved');
+        } else {
+          // First time in cloud: check local cache to migrate existing work without losing it
+          const localSeed = loadState(cloudUser.uid);
+          const hasLocalWork =
+            localSeed.products.length > 0 ||
+            localSeed.sales.length > 0 ||
+            localSeed.customers.length > 0 ||
+            localSeed.companies.some((c) => c.id !== EMPTY_COMPANY_ID);
+          setDb(localSeed);
+          setHasCloudCompany(hasLocalWork);
+          if (hasLocalWork) {
+            const saved = await saveWorkspaceDiffToCloud(
+              cloudUser,
+              localSeed,
+              snapshotRef.current,
+              workspaceExistsRef.current
+            );
+            if (cancelled) return;
+            snapshotRef.current = saved.nextSnapshot;
+            workspaceExistsRef.current = saved.workspaceExists;
+            notify('Tus datos locales se guardaron automáticamente en la nube.', 'info');
+          }
+          setCloudStatus('saved');
+        }
+      } catch (err) {
+        if (cancelled) return;
+        console.error('Error loading cloud workspace:', err);
+        setCloudStatus('error');
+        if (isQuotaExceededError(err)) {
+          notify('Se alcanzó la cuota diaria de la base de datos. Se reinicia mañana.', 'error');
+        } else {
+          notify('No se pudo sincronizar con la nube ahora. Tus datos siguen en este equipo.', 'error');
+        }
+      } finally {
+        if (!cancelled) setCloudReady(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cloudUser, notify]);
+
+  // Debounced diff-based cloud persistence on state changes (never writes inside onSnapshot)
+  useEffect(() => {
+    if (!cloudUser || !cloudReady || !isOnline) return;
+    if (hydratedUidRef.current !== cloudUser.uid) return;
+
+    const timer = window.setTimeout(async () => {
+      if (savingRef.current) {
+        pendingSaveRef.current = true;
+        return;
+      }
+      savingRef.current = true;
+      setCloudStatus('saving');
+      try {
+        const res = await saveWorkspaceDiffToCloud(
+          cloudUser,
+          db,
+          snapshotRef.current,
+          workspaceExistsRef.current
+        );
+        snapshotRef.current = res.nextSnapshot;
+        workspaceExistsRef.current = res.workspaceExists;
+        setCloudStatus('saved');
+      } catch (err) {
+        console.error('Error saving cloud workspace:', err);
+        setCloudStatus('error');
+        if (isQuotaExceededError(err)) {
+          notify('Límite diario de guardados alcanzado en la nube. Intenta mañana.', 'error');
+        }
+      } finally {
+        savingRef.current = false;
+        if (pendingSaveRef.current) {
+          pendingSaveRef.current = false;
+        }
+      }
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [db, cloudUser, cloudReady, isOnline, notify]);
 
   // Automatically flush offline queue indicator when back online
   useEffect(() => {
@@ -2876,5 +3016,8 @@ export function useErpStore(isOnline: boolean) {
     deleteBusinessGoal,
     exportBackupJson,
     importBackupJson,
+    cloudStatus,
+    cloudReady,
+    hasCloudCompany,
   };
 }

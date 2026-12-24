@@ -1,0 +1,289 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalPointer(val) {
+      return val is string && val.size() <= 128 && val.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasWorkspace(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // ---- Blueprint Validation Helpers ----
+    function isValidEntityType(t) {
+      return t is string && t.size() >= 1 && t.size() <= 40 && t in [
+        'companies',
+        'branches',
+        'users',
+        'categories',
+        'departments',
+        'products',
+        'inventoryMovements',
+        'suppliers',
+        'purchases',
+        'customers',
+        'employees',
+        'employeeExpenses',
+        'accounts',
+        'transactions',
+        'receivablesPayables',
+        'sales',
+        'pendingSales',
+        'cashRegisters',
+        'webIntegrations',
+        'webOrders',
+        'syncLogs',
+        'auditLogs',
+        'savedSimulations',
+        'loyaltyTransactions',
+        'backupHistory',
+        'automationRules',
+        'automationEvents',
+        'budgets',
+        'supplierEvaluations',
+        'supplierPrices',
+        'tasks',
+        'crmLeads',
+        'quotations',
+        'calendarEvents',
+        'businessGoals'
+      ];
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.email is string
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && isValidOptionalPointer(data.activeCompanyId)
+        && isValidOptionalPointer(data.activeBranchId)
+        && isValidOptionalPointer(data.activeUserId)
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidErpRecord(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidEntityType(data.entityType)
+        && data.recordId is string
+        && data.recordId.size() >= 1
+        && data.recordId.size() <= 100
+        && data.recordId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.data is map
+        && data.data.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiThread(data, userId, companyId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.companyId is string
+        && data.companyId == companyId
+        && isValidId(data.companyId)
+        && data.messages is list
+        && data.messages.size() <= 100
+        && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Private User Workspace Root ----
+    match /users/{userId} {
+      // PII isolated strictly to the authenticated owner; list is forbidden.
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && incoming().keys().hasAll([
+          'ownerId',
+          'email',
+          'displayName',
+          'activeCompanyId',
+          'activeBranchId',
+          'activeUserId',
+          'schemaVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId',
+          'email',
+          'displayName',
+          'activeCompanyId',
+          'activeBranchId',
+          'activeUserId',
+          'schemaVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'activeCompanyId',
+          'activeBranchId',
+          'activeUserId',
+          'displayName',
+          'email',
+          'schemaVersion',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // ---- ERP Entity Records Subcollection ----
+      match /records/{recordKey} {
+        allow get: if isValidId(userId)
+          && isValidId(recordKey)
+          && isOwner(userId)
+          && hasWorkspace(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(recordKey)
+          && incoming().keys().hasAll([
+            'ownerId',
+            'entityType',
+            'recordId',
+            'data',
+            'createdAt',
+            'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId',
+            'entityType',
+            'recordId',
+            'data',
+            'createdAt',
+            'updatedAt'
+          ])
+          && isValidErpRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasWorkspace(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(recordKey)
+          && isValidErpRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().entityType == existing().entityType
+          && incoming().recordId == existing().recordId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['data', 'updatedAt'])
+          && hasWorkspace(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(recordKey)
+          && hasWorkspace(userId);
+      }
+
+      // ---- Bounded AI Conversation Threads ----
+      match /aiThreads/{companyId} {
+        allow get: if isValidId(userId)
+          && isValidId(companyId)
+          && isOwner(userId)
+          && hasWorkspace(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(companyId)
+          && incoming().keys().hasAll([
+            'ownerId',
+            'companyId',
+            'messages',
+            'createdAt',
+            'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId',
+            'companyId',
+            'messages',
+            'createdAt',
+            'updatedAt'
+          ])
+          && isValidAiThread(incoming(), userId, companyId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasWorkspace(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(companyId)
+          && isValidAiThread(incoming(), userId, companyId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().companyId == existing().companyId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt'])
+          && hasWorkspace(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(companyId)
+          && hasWorkspace(userId);
+      }
+    }
+  }
+}

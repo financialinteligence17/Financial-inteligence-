@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "User Workspace",
+      "description": "Metadata and active selection pointers for a user's isolated FINANCIAL INTELLIGENCE cloud workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified Google account email (private to owner)."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name shown in the account menu."
+        },
+        "activeCompanyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Currently selected company ID."
+        },
+        "activeBranchId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Currently selected branch ID or 'all'."
+        },
+        "activeUserId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Currently selected internal role member ID."
+        },
+        "schemaVersion": {
+          "type": "number",
+          "description": "Integer schema version for migrations."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "displayName",
+        "activeCompanyId",
+        "activeBranchId",
+        "activeUserId",
+        "schemaVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ErpRecord": {
+      "title": "ERP Entity Record",
+      "description": "Individual business record stored as a native Firestore map inside the owner's isolated records subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "entityType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "enum": [
+            "companies",
+            "branches",
+            "users",
+            "categories",
+            "departments",
+            "products",
+            "inventoryMovements",
+            "suppliers",
+            "purchases",
+            "customers",
+            "employees",
+            "employeeExpenses",
+            "accounts",
+            "transactions",
+            "receivablesPayables",
+            "sales",
+            "pendingSales",
+            "cashRegisters",
+            "webIntegrations",
+            "webOrders",
+            "syncLogs",
+            "auditLogs",
+            "savedSimulations",
+            "loyaltyTransactions",
+            "backupHistory",
+            "automationRules",
+            "automationEvents",
+            "budgets",
+            "supplierEvaluations",
+            "supplierPrices",
+            "tasks",
+            "crmLeads",
+            "quotations",
+            "calendarEvents",
+            "businessGoals"
+          ],
+          "description": "ERP domain collection name."
+        },
+        "recordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier of the business record."
+        },
+        "data": {
+          "type": "object",
+          "description": "Native map holding the record's fields (never JSON-stringified)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerId", "entityType", "recordId", "data", "createdAt", "updatedAt"]
+    },
+    "AiThread": {
+      "title": "AI Conversation Thread",
+      "description": "Per-company assistant conversation history bounded to the most recent 100 messages.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "companyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owning company ID."
+        },
+        "messages": {
+          "type": "array",
+          "description": "Bounded list (max 100) of conversation message objects."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerId", "companyId", "messages", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Private workspace metadata and active context pointers scoped to the authenticated user."
+    },
+    "/users/{userId}/records/{recordKey}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "Native Firestore documents for every ERP record belonging strictly to userId."
+    },
+    "/users/{userId}/aiThreads/{companyId}": {
+      "schema": { "$ref": "#/entities/AiThread" },
+      "description": "Bounded per-company assistant message threads belonging strictly to userId."
+    }
+  }
+}

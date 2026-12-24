@@ -1,9 +1,12 @@
-import { useState } from 'react';
-import { CheckCircle2, Info, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
 import { ModuleId, Sale } from './types/erp';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useErpStore } from './store/useErpStore';
+import { auth, signOutUser } from './lib/firebase';
 import { getProductStock } from './utils/format';
+import { AuthGate } from './components/AuthGate';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { SectionIntro } from './components/SectionIntro';
@@ -37,8 +40,50 @@ import { BusinessGoalsView, FinancialCalendarView } from './components/PlanningS
 const ONBOARDING_KEY = 'fi_onboarding_done_v1';
 
 export default function App() {
+  const isSurveyMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('encuesta') === '1';
+
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    if (isSurveyMode) {
+      setAuthReady(true);
+      return;
+    }
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setCloudUser(user);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, [isSurveyMode]);
+
+  if (isSurveyMode) {
+    return <FeedbackSurveyPage />;
+  }
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-6">
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-medium text-slate-700 shadow-sm">
+          <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" />
+          <span>Cargando tu cuenta...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!cloudUser) {
+    return <AuthGate />;
+  }
+
+  return <AuthenticatedApp cloudUser={cloudUser} />;
+}
+
+function AuthenticatedApp({ cloudUser }: { cloudUser: User }) {
   const isOnline = useOnlineStatus();
-  const store = useErpStore(isOnline);
+  const store = useErpStore(isOnline, cloudUser);
 
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -46,9 +91,9 @@ export default function App() {
   const [receiptSale, setReceiptSale] = useState<Sale | null>(null);
   const [thankYouSale, setThankYouSale] = useState<Sale | null>(null);
   const [focusedProductId, setFocusedProductId] = useState<string | undefined>(undefined);
-  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+  const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(ONBOARDING_KEY) !== '1';
+      return localStorage.getItem(ONBOARDING_KEY) === '1';
     } catch {
       return false;
     }
@@ -60,16 +105,21 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
-    setShowOnboarding(false);
+    setOnboardingDismissed(true);
   };
 
-  const isSurveyMode =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('encuesta') === '1';
-
-  if (isSurveyMode) {
-    return <FeedbackSurveyPage />;
+  if (!store.cloudReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-6">
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-medium text-slate-700 shadow-sm">
+          <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" />
+          <span>Cargando tus productos y ventas desde la nube...</span>
+        </div>
+      </div>
+    );
   }
+
+  const showOnboarding = !onboardingDismissed && !store.hasCloudCompany;
 
   const navigateWithProduct = (module: ModuleId, productId?: string) => {
     setFocusedProductId(productId);
@@ -182,8 +232,41 @@ export default function App() {
             activeBranchId={db.activeBranchId}
             products={scoped.products}
             movements={scoped.inventoryMovements}
+            accounts={scoped.accounts}
+            customers={scoped.customers}
             permissions={permissions}
             onRegisterMovement={store.registerInventoryMovement}
+            onQuickSellFromInventory={({ product, branchId, quantity, customerId, customerName, accountId, method, notes }) => {
+              const unitCost = product.purchasePrice + (product.extraUnitCost || 0);
+              const total = product.salePrice * quantity;
+              const fallbackAccId = accountId || scoped.accounts[0]?.id || '';
+              return store.registerSale({
+                branchId,
+                customerId,
+                customerName,
+                sellerId: activeUser.id,
+                sellerName: activeUser.name,
+                items: [
+                  {
+                    productId: product.id,
+                    productName: product.name,
+                    sku: product.sku,
+                    quantity,
+                    unitPrice: product.salePrice,
+                    unitCost,
+                    discount: 0,
+                    total,
+                  },
+                ],
+                discount: 0,
+                payments: fallbackAccId
+                  ? [{ method, accountId: fallbackAccId, amount: total }]
+                  : [],
+                channel: 'Manual',
+                notes: notes || 'Venta rápida desde Inventario',
+              });
+            }}
+            onShowReceipt={setReceiptSale}
           />
         );
       case 'categories':
@@ -609,6 +692,11 @@ export default function App() {
           offlineQueueCount={db.offlineQueue.length}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onGoToPos={() => setActiveModule('pos')}
+          cloudStatus={store.cloudStatus}
+          userEmail={cloudUser.email}
+          onSignOut={() => {
+            void signOutUser();
+          }}
         />
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 lg:p-6">

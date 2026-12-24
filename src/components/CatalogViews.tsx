@@ -1,14 +1,18 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Camera, ImagePlus, Package, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ArrowLeftRight, Camera, ImagePlus, Minus, Package, Plus, Receipt, Search, Trash2, Upload } from 'lucide-react';
 import {
+  Account,
   Branch,
   Category,
   Company,
+  Customer,
   Department,
   InventoryMovement,
   InventoryMovementType,
+  PaymentMethodType,
   PermissionSet,
   Product,
+  Sale,
   Supplier,
 } from '../types/erp';
 import { formatCurrency, formatDateTime, getProductStock } from '../utils/format';
@@ -548,6 +552,8 @@ interface InventoryViewProps {
   activeBranchId: string | 'all';
   products: Product[];
   movements: InventoryMovement[];
+  accounts?: Account[];
+  customers?: Customer[];
   permissions: PermissionSet;
   onRegisterMovement: (payload: {
     productId: string;
@@ -557,7 +563,20 @@ interface InventoryViewProps {
     reason: string;
     targetBranchId?: string;
   }) => boolean;
+  onQuickSellFromInventory?: (payload: {
+    product: Product;
+    branchId: string;
+    quantity: number;
+    customerId: string | null;
+    customerName: string;
+    accountId: string;
+    method: PaymentMethodType;
+    notes?: string;
+  }) => Sale | null;
+  onShowReceipt?: (sale: Sale) => void;
 }
+
+const QUICK_METHODS: PaymentMethodType[] = ['Efectivo', 'Transferencia', 'Nequi', 'Tarjeta', 'Otro'];
 
 export function InventoryView({
   company,
@@ -565,11 +584,18 @@ export function InventoryView({
   activeBranchId,
   products,
   movements,
+  accounts = [],
+  customers = [],
   permissions,
   onRegisterMovement,
+  onQuickSellFromInventory,
+  onShowReceipt,
 }: InventoryViewProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
+
   const [productId, setProductId] = useState(products[0]?.id || '');
   const [branchId, setBranchId] = useState(branches[0]?.id || '');
   const [targetBranchId, setTargetBranchId] = useState(branches[1]?.id || branches[0]?.id || '');
@@ -577,12 +603,124 @@ export function InventoryView({
   const [quantity, setQuantity] = useState('1');
   const [reason, setReason] = useState('');
 
-  const lowCount = products.filter((p) => getProductStock(p, activeBranchId) <= p.minStock).length;
+  // Quick Add / Remove (Auto-Sale) state
+  const [quickMode, setQuickMode] = useState<'add' | 'remove' | null>(null);
+  const [quickProduct, setQuickProduct] = useState<Product | null>(null);
+  const [quickBranchId, setQuickBranchId] = useState(activeBranchId === 'all' ? branches[0]?.id || '' : activeBranchId);
+  const [quickQty, setQuickQty] = useState('1');
+  const [quickReason, setQuickReason] = useState('');
+  const [registerAsSale, setRegisterAsSale] = useState(true);
+  const [quickMethod, setQuickMethod] = useState<PaymentMethodType>('Efectivo');
+  const [quickCustomerId, setQuickCustomerId] = useState<string>('');
+  const [quickAccountId, setQuickAccountId] = useState<string>(accounts[0]?.id || '');
+
+  const lowCount = products.filter((p) => {
+    const st = getProductStock(p, activeBranchId);
+    return st > 0 && st <= p.minStock;
+  }).length;
   const outCount = products.filter((p) => getProductStock(p, activeBranchId) <= 0).length;
+  const totalUnits = products.reduce((s, p) => s + getProductStock(p, activeBranchId), 0);
   const totalValue = products.reduce(
     (s, p) => s + getProductStock(p, activeBranchId) * p.purchasePrice,
     0
   );
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      const st = getProductStock(p, activeBranchId);
+      if (stockFilter === 'low' && !(st > 0 && st <= p.minStock)) return false;
+      if (stockFilter === 'out' && st > 0) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.barcode.toLowerCase().includes(q)
+      );
+    });
+  }, [products, activeBranchId, search, stockFilter]);
+
+  const activeAccounts = useMemo(() => accounts.filter((a) => a.active), [accounts]);
+
+  const pickDefaultAccountForMethod = (method: PaymentMethodType) => {
+    if (activeAccounts.length === 0) return '';
+    if (method === 'Efectivo') {
+      return activeAccounts.find((a) => a.type === 'Caja')?.id || activeAccounts[0].id;
+    }
+    if (method === 'Nequi') {
+      return activeAccounts.find((a) => a.type === 'Nequi')?.id || activeAccounts[0].id;
+    }
+    return activeAccounts.find((a) => a.type === 'Banco')?.id || activeAccounts[0].id;
+  };
+
+  const openQuickModal = (prod: Product, mode: 'add' | 'remove') => {
+    const defaultBranch = activeBranchId === 'all' ? branches[0]?.id || '' : activeBranchId;
+    setQuickProduct(prod);
+    setQuickMode(mode);
+    setQuickBranchId(defaultBranch);
+    setQuickQty('1');
+    setQuickReason('');
+    const canSell = Boolean(onQuickSellFromInventory && permissions.createSales);
+    setRegisterAsSale(mode === 'remove' && canSell);
+    setQuickMethod('Efectivo');
+    setQuickCustomerId('');
+    setQuickAccountId(pickDefaultAccountForMethod('Efectivo'));
+  };
+
+  const closeQuickModal = () => {
+    setQuickMode(null);
+    setQuickProduct(null);
+  };
+
+  const handleQuickSubmit = (e: React.FormEvent, openReceiptAfter = false) => {
+    e.preventDefault();
+    if (!quickProduct || !quickMode) return;
+    const qty = Math.max(1, Math.floor(Number(quickQty) || 0));
+    if (!quickBranchId) return;
+
+    if (quickMode === 'add') {
+      const ok = onRegisterMovement({
+        productId: quickProduct.id,
+        branchId: quickBranchId,
+        type: 'ENTRADA',
+        quantity: qty,
+        reason: quickReason.trim() || 'Entrada rápida desde Inventario',
+      });
+      if (ok) closeQuickModal();
+      return;
+    }
+
+    if (registerAsSale && onQuickSellFromInventory && permissions.createSales) {
+      const selectedCustomer = customers.find((c) => c.id === quickCustomerId);
+      const accId = quickAccountId || pickDefaultAccountForMethod(quickMethod);
+      const sale = onQuickSellFromInventory({
+        product: quickProduct,
+        branchId: quickBranchId,
+        quantity: qty,
+        customerId: selectedCustomer ? selectedCustomer.id : null,
+        customerName: selectedCustomer ? selectedCustomer.name : 'Cliente Mostrador',
+        accountId: accId,
+        method: quickMethod,
+        notes: quickReason.trim() || 'Venta rápida desde Inventario',
+      });
+      if (sale) {
+        closeQuickModal();
+        if (openReceiptAfter && onShowReceipt) {
+          onShowReceipt(sale);
+        }
+      }
+      return;
+    }
+
+    const ok = onRegisterMovement({
+      productId: quickProduct.id,
+      branchId: quickBranchId,
+      type: 'SALIDA',
+      quantity: qty,
+      reason: quickReason.trim() || 'Salida rápida desde Inventario',
+    });
+    if (ok) closeQuickModal();
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -601,9 +739,17 @@ export function InventoryView({
     }
   };
 
+  const quickCurrentStock = quickProduct
+    ? Number(quickProduct.stockByBranch[quickBranchId] ?? 0)
+    : 0;
+  const quickParsedQty = Math.max(1, Math.floor(Number(quickQty) || 0));
+  const quickProjectedStock =
+    quickMode === 'add' ? quickCurrentStock + quickParsedQty : quickCurrentStock - quickParsedQty;
+  const quickSaleTotal = quickProduct ? quickProduct.salePrice * quickParsedQty : 0;
+
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs text-slate-500">Valor del inventario (costo)</p>
           <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900">
@@ -611,7 +757,13 @@ export function InventoryView({
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">Productos con stock bajo</p>
+          <p className="text-xs text-slate-500">Productos / Unidades</p>
+          <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900">
+            {products.length} <span className="text-xs font-normal text-slate-500">({totalUnits} u.)</span>
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Stock bajo</p>
           <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-700">{lowCount}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -620,9 +772,16 @@ export function InventoryView({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <p className="text-sm font-semibold text-slate-900">Existencias e historial de movimientos</p>
-        {permissions.adjustInventory && (
+      {/* Tabla principal de productos y existencias */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Productos y existencias</p>
+            <p className="text-xs text-slate-500">
+              Usa <span className="font-medium text-emerald-700">+ Añadir</span> para sumar stock o{' '}
+              <span className="font-medium text-amber-700">− Quitar</span> para descontar y registrar la venta automáticamente.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -630,25 +789,179 @@ export function InventoryView({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Camera className="h-3.5 w-3.5 text-[#1D4ED8]" />
-              Escanear producto
+              Escanear
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setProductId(products[0]?.id || '');
-                setBranchId(activeBranchId === 'all' ? branches[0]?.id || '' : activeBranchId);
-                setModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E40AF]"
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5" />
-              Registrar movimiento
-            </button>
+            {permissions.adjustInventory && (
+              <button
+                type="button"
+                onClick={() => {
+                  setProductId(products[0]?.id || '');
+                  setBranchId(activeBranchId === 'all' ? branches[0]?.id || '' : activeBranchId);
+                  setModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E40AF]"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                Movimiento avanzado
+              </button>
+            )}
           </div>
-        )}
+        </div>
+
+        <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar producto, SKU o código..."
+              className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-800 focus:border-[#1D4ED8] focus:outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'all', label: `Todos (${products.length})` },
+                { id: 'low', label: `Stock bajo (${lowCount})` },
+                { id: 'out', label: `Agotados (${outCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStockFilter(tab.id)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                  stockFilter === tab.id
+                    ? 'bg-slate-900 text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">Producto</th>
+                <th className="px-4 py-3 font-medium">SKU / Código</th>
+                <th className="px-4 py-3 text-right font-medium">Existencia</th>
+                {permissions.viewCosts && (
+                  <th className="px-4 py-3 text-right font-medium">Costo unit.</th>
+                )}
+                <th className="px-4 py-3 text-right font-medium">Precio venta</th>
+                <th className="px-4 py-3 text-right font-medium">Valor inventario</th>
+                <th className="px-4 py-3 text-right font-medium">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredProducts.length === 0 ? (
+                <tr>
+                  <td colSpan={permissions.viewCosts ? 7 : 6} className="px-4 py-10 text-center text-slate-500">
+                    No hay productos que coincidan con el filtro actual.
+                  </td>
+                </tr>
+              ) : (
+                filteredProducts.map((p) => {
+                  const stock = getProductStock(p, activeBranchId);
+                  const invValue = stock * p.purchasePrice;
+                  const isOut = stock <= 0;
+                  const isLow = !isOut && stock <= p.minStock;
+                  return (
+                    <tr key={p.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          {p.imageUrl ? (
+                            <img
+                              src={p.imageUrl}
+                              alt={p.name}
+                              className="h-8 w-8 shrink-0 rounded-md border border-slate-200 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-400">
+                              <Package className="h-4 w-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-slate-900">{p.name}</p>
+                            <p className="text-[11px] text-slate-500">
+                              Mínimo: {p.minStock} {p.unit}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
+                        <div>{p.sku || '—'}</div>
+                        {p.barcode && <div className="text-slate-400">{p.barcode}</div>}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                            isOut
+                              ? 'bg-red-50 text-red-700'
+                              : isLow
+                              ? 'bg-amber-50 text-amber-700'
+                              : 'bg-emerald-50 text-emerald-700'
+                          }`}
+                        >
+                          {stock} {p.unit}
+                        </span>
+                      </td>
+                      {permissions.viewCosts && (
+                        <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-600">
+                          {formatCurrency(p.purchasePrice, company.currency)}
+                        </td>
+                      )}
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-800">
+                        {formatCurrency(p.salePrice, company.currency)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-slate-900">
+                        {permissions.viewCosts ? formatCurrency(invValue, company.currency) : 'Restringido'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {permissions.adjustInventory && (
+                            <button
+                              type="button"
+                              onClick={() => openQuickModal(p, 'add')}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                              title="Añadir existencia"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              Añadir
+                            </button>
+                          )}
+                          {(permissions.adjustInventory || permissions.createSales) && (
+                            <button
+                              type="button"
+                              onClick={() => openQuickModal(p, 'remove')}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                              title="Quitar existencia y registrar venta"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
+      {/* Historial de movimientos */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="border-b border-slate-200 px-4 py-3">
+          <p className="text-sm font-semibold text-slate-900">Historial de movimientos</p>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
@@ -692,6 +1005,202 @@ export function InventoryView({
           </table>
         </div>
       </div>
+
+      {/* Modal rápido: Añadir o Quitar (con venta automática) */}
+      <Modal
+        open={Boolean(quickMode && quickProduct)}
+        title={
+          quickMode === 'add'
+            ? `Añadir existencia — ${quickProduct?.name || ''}`
+            : `Quitar / Vender — ${quickProduct?.name || ''}`
+        }
+        onClose={closeQuickModal}
+      >
+        {quickProduct && quickMode && (
+          <form onSubmit={(e) => handleQuickSubmit(e, false)} className="space-y-4 text-xs">
+            <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <div>
+                <p className="font-semibold text-slate-900">{quickProduct.name}</p>
+                <p className="text-[11px] text-slate-500">
+                  Precio venta: {formatCurrency(quickProduct.salePrice, company.currency)}
+                  {permissions.viewCosts && ` · Costo: ${formatCurrency(quickProduct.purchasePrice, company.currency)}`}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11px] text-slate-500">Existencia → Nueva</p>
+                <p className="font-mono text-sm font-semibold tabular-nums text-slate-900">
+                  {quickCurrentStock} →{' '}
+                  <span className={quickProjectedStock < 0 ? 'text-red-700' : quickMode === 'add' ? 'text-emerald-700' : 'text-amber-700'}>
+                    {quickProjectedStock}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="font-medium text-slate-700">Sucursal</label>
+                <select
+                  value={quickBranchId}
+                  onChange={(e) => setQuickBranchId(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} (Stock: {Number(quickProduct.stockByBranch[b.id] ?? 0)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-medium text-slate-700">Cantidad ({quickProduct.unit})</label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={quickQty}
+                  onChange={(e) => setQuickQty(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                />
+              </div>
+            </div>
+
+            {quickMode === 'remove' && onQuickSellFromInventory && permissions.createSales && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50/70 p-3">
+                <input
+                  type="checkbox"
+                  checked={registerAsSale}
+                  onChange={(e) => setRegisterAsSale(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+                />
+                <span>
+                  <span className="block font-semibold text-slate-900">
+                    Registrar automáticamente como venta
+                  </span>
+                  <span className="block text-[11px] text-slate-600">
+                    Descuenta del inventario y suma {formatCurrency(quickSaleTotal, company.currency)} en ventas, caja y cuenta seleccionada sin duplicar movimientos.
+                  </span>
+                </span>
+              </label>
+            )}
+
+            {quickMode === 'remove' && registerAsSale && onQuickSellFromInventory && permissions.createSales && (
+              <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="font-medium text-slate-700">Método de pago</label>
+                    <select
+                      value={quickMethod}
+                      onChange={(e) => {
+                        const next = e.target.value as PaymentMethodType;
+                        setQuickMethod(next);
+                        setQuickAccountId(pickDefaultAccountForMethod(next));
+                      }}
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                    >
+                      {QUICK_METHODS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-medium text-slate-700">Cuenta que recibe el pago</label>
+                    <select
+                      value={quickAccountId}
+                      onChange={(e) => setQuickAccountId(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                    >
+                      {activeAccounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name} ({a.type})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700">Cliente (opcional)</label>
+                  <select
+                    value={quickCustomerId}
+                    onChange={(e) => setQuickCustomerId(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                  >
+                    <option value="">Cliente Mostrador</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-200 pt-2">
+                  <span className="font-medium text-slate-600">Total de la venta</span>
+                  <span className="font-mono text-base font-bold tabular-nums text-emerald-700">
+                    {formatCurrency(quickSaleTotal, company.currency)}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="font-medium text-slate-700">
+                {quickMode === 'remove' && registerAsSale ? 'Nota de venta (opcional)' : 'Motivo / observación'}
+              </label>
+              <input
+                type="text"
+                value={quickReason}
+                onChange={(e) => setQuickReason(e.target.value)}
+                placeholder={
+                  quickMode === 'add'
+                    ? 'Ej. Reposición de mercancía'
+                    : registerAsSale
+                    ? 'Ej. Venta directa mostrador'
+                    : 'Ej. Merma, daño o uso interno'
+                }
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"
+              />
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={closeQuickModal}
+                className="rounded-lg px-4 py-2 text-slate-600 hover:bg-slate-100"
+              >
+                Cancelar
+              </button>
+              {quickMode === 'remove' && registerAsSale && onQuickSellFromInventory && permissions.createSales && onShowReceipt && (
+                <button
+                  type="button"
+                  onClick={(e) => handleQuickSubmit(e, true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  <Receipt className="h-3.5 w-3.5" />
+                  Vender e imprimir POS 58
+                </button>
+              )}
+              <button
+                type="submit"
+                className={`rounded-lg px-4 py-2 font-semibold text-white ${
+                  quickMode === 'add'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : registerAsSale
+                    ? 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
+                    : 'bg-amber-600 hover:bg-amber-700'
+                }`}
+              >
+                {quickMode === 'add'
+                  ? 'Confirmar entrada'
+                  : registerAsSale
+                  ? 'Descontar y registrar venta'
+                  : 'Confirmar salida'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       <Modal open={modalOpen} title="Registrar movimiento de inventario" onClose={() => setModalOpen(false)}>
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
@@ -801,9 +1310,10 @@ export function InventoryView({
             (p) => p.barcode.toLowerCase() === code.toLowerCase() || p.sku.toLowerCase() === code.toLowerCase()
           );
           if (match) {
-            setProductId(match.id);
-            setBranchId(activeBranchId === 'all' ? branches[0]?.id || '' : activeBranchId);
-            setModalOpen(true);
+            setSearch(match.name);
+            openQuickModal(match, 'remove');
+          } else {
+            setSearch(code);
           }
         }}
       />
