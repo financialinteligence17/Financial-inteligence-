@@ -1240,7 +1240,7 @@ export function useErpStore(isOnline: boolean, cloudUser: User | null = null) {
             {
               at: now,
               status: 'Pendiente',
-              note: 'Guardada desde punto de venta (F3).',
+              note: 'Guardada desde punto de venta.',
               userName: payload.sellerName,
             },
           ],
@@ -1254,7 +1254,7 @@ export function useErpStore(isOnline: boolean, cloudUser: User | null = null) {
           `Total ${ps.total}`
         );
       });
-      notify('Operación guardada en Ventas pendientes (F3).');
+      notify('Operación guardada en Ventas pendientes.');
     },
     [notify, isOnline]
   );

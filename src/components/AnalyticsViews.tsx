@@ -96,7 +96,7 @@ export function StatisticsView({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <div>
-          <p className="text-sm font-semibold text-slate-900">Estadísticas comerciales (F4)</p>
+          <p className="text-sm font-semibold text-slate-900">Estadísticas comerciales</p>
           <p className="text-xs text-slate-500">Indicadores calculados sobre operaciones reales del período {bounds.label.toLowerCase()}.</p>
         </div>
         <select

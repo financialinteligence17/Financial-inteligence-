@@ -109,7 +109,7 @@ export function BranchComparisonView({
       </div>
 
       {/* Ranking bars */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex items-center gap-2">
           <Award className="h-4 w-4 text-amber-500" />
           <h2 className="font-display text-sm font-semibold text-slate-900">Ranking de sucursales por ventas</h2>
@@ -135,7 +135,7 @@ export function BranchComparisonView({
       </div>
 
       {/* Detailed table */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
             <tr>

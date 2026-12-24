@@ -476,15 +476,15 @@ export function ReceiptModal({ sale, company, branch, onClose }: ReceiptModalPro
         {/* Full thank-you message */}
         <div className={`mt-1.5 border-t border-dashed ${forPrint ? 'border-black' : 'border-slate-300'} pt-1.5 text-center space-y-1 break-words`}>
           <p className="font-bold">
-            ¡Gracias por comprar en {company.name}!
+            ¡Gracias por tu compra en {company.name}!
           </p>
           {!prefs.compact ? (
             <>
               <p className={subtleColor}>
-                Agradecemos mucho tu confianza y preferencia. Cada compra nos motiva a seguir ofreciéndote los mejores productos y atención.
+                Todo lo preparamos con mucho cariño y dedicación para que lo disfrutes al máximo. Tu apoyo significa muchísimo para nosotros.
               </p>
               <p className={subtleColor}>
-                Conserva este recibo como comprobante de tu compra para cambios, garantías o cualquier consulta futura.
+                Nos alegra hacer parte de tus momentos especiales. Si te gustó, cuéntale a tu familia y amigos.
               </p>
               {totalSavings > 0 && (
                 <p className="font-semibold">
@@ -494,7 +494,7 @@ export function ReceiptModal({ sale, company, branch, onClose }: ReceiptModalPro
               {company.receiptFooter && (
                 <p className={subtleColor}>{company.receiptFooter}</p>
               )}
-              <p className="font-semibold">¡Vuelve pronto, será un gusto atenderte!</p>
+              <p className="font-semibold">¡Esperamos verte muy pronto!</p>
             </>
           ) : (
             company.receiptFooter && <p className={subtleColor}>{company.receiptFooter}</p>

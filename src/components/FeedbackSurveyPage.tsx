@@ -88,9 +88,9 @@ export function FeedbackSurveyPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F6F9] p-4">
-      <div className="print-area w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8">
+      <div className="print-area w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F1D32] text-white">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#0F1D32] text-white">
             <Star className="h-6 w-6 fill-amber-400 text-amber-400" />
           </div>
           <h1 className="mt-3 font-display text-xl font-bold text-slate-900">
@@ -159,7 +159,7 @@ export function FeedbackSurveyPage() {
             </div>
 
             {/* 4 detailed criteria */}
-            <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 sm:grid-cols-2">
               {[
                 { label: 'Atención al cliente', val: serviceRating, set: setServiceRating },
                 { label: 'Calidad del producto', val: qualityRating, set: setQualityRating },

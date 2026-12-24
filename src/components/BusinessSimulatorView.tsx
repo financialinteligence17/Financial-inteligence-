@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   BookmarkPlus,
   Layers,
+  Lightbulb,
   Package,
   Printer,
   Send,
   ShieldAlert,
   SlidersHorizontal,
-  Sparkles,
   Tag,
   Trash2,
   TrendingDown,
@@ -278,7 +278,7 @@ export function BusinessSimulatorView({
       const data = await res.json();
       setAiReply(res.ok ? data.answer : data.error || 'No se pudo generar el análisis.');
     } catch {
-      setAiReply('No se pudo conectar con el servidor de IA.');
+      setAiReply('No se pudo conectar en este momento. Intenta de nuevo.');
     } finally {
       setAiLoading(false);
     }
@@ -289,13 +289,13 @@ export function BusinessSimulatorView({
   return (
     <div className="space-y-5">
       {/* Header & Sandbox Notice */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
             <SlidersHorizontal className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-display text-sm font-bold text-slate-900">BUSINESS SIMULATOR AI</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-900">Simulador de escenarios</h2>
             <p className="text-xs text-slate-500">
               Prueba decisiones de precios, gastos, contratación, compras y crecimiento antes de ejecutarlas.
             </p>
@@ -350,7 +350,7 @@ export function BusinessSimulatorView({
       {/* 3.1 PRECIOS */}
       {tab === 'precios' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-6">
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-xs lg:col-span-6">
             <h3 className="font-display text-sm font-bold text-slate-900">Simulador de precios</h3>
             <div>
               <label className="font-medium text-slate-700">Producto</label>
@@ -387,17 +387,17 @@ export function BusinessSimulatorView({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-6">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Nuevo precio unitario</p>
               <p className="mt-1 font-mono text-xl font-bold text-[#1D4ED8]">{formatCurrency(priceSim.newPrice, company.currency)}</p>
               <p className="mt-1 text-[11px] text-slate-400">Antes: {formatCurrency(product?.salePrice || 0, company.currency)}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Ingresos proyectados</p>
               <p className="mt-1 font-mono text-xl font-bold text-slate-900">{formatCurrency(priceSim.newRev, company.currency)}</p>
               <p className="mt-1 text-[11px] text-slate-400">Antes: {formatCurrency(priceSim.currentRev, company.currency)}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:col-span-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:col-span-2">
               <p className="text-xs text-slate-500">Impacto mensual en utilidad bruta del producto</p>
               <p className={`mt-1 font-mono text-2xl font-bold ${priceSim.deltaProfit >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
                 {priceSim.deltaProfit >= 0 ? '+' : ''}
@@ -414,7 +414,7 @@ export function BusinessSimulatorView({
       {/* 3.2 GASTOS */}
       {tab === 'gastos' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-6">
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-xs lg:col-span-6">
             <h3 className="font-display text-sm font-bold text-slate-900">Simulador de gastos operativos</h3>
             <p className="text-slate-500">Gastos actuales registrados: <strong>{formatCurrency(baseline.expenses, company.currency)}</strong>.</p>
             <div>
@@ -426,17 +426,17 @@ export function BusinessSimulatorView({
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-6">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Gastos simulados</p>
               <p className="mt-1 font-mono text-xl font-bold text-slate-900">{formatCurrency(expenseSim.newExpenses, company.currency)}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">{expenseSim.savings >= 0 ? 'Ahorro estimado' : 'Sobrecosto estimado'}</p>
               <p className={`mt-1 font-mono text-xl font-bold ${expenseSim.savings >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
                 {formatCurrency(Math.abs(expenseSim.savings), company.currency)}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:col-span-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:col-span-2">
               <p className="text-xs text-slate-500">Nueva utilidad neta estimada</p>
               <p className="mt-1 font-mono text-2xl font-bold text-[#1D4ED8]">{formatCurrency(expenseSim.newProfit, company.currency)}</p>
             </div>
@@ -447,7 +447,7 @@ export function BusinessSimulatorView({
       {/* 3.3 CONTRATACIÓN */}
       {tab === 'contratacion' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-6">
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-xs lg:col-span-6">
             <h3 className="font-display text-sm font-bold text-slate-900">Simulador de contratación</h3>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -468,15 +468,15 @@ export function BusinessSimulatorView({
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-6">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Costo mensual adicional</p>
               <p className="mt-1 font-mono text-xl font-bold text-amber-700">{formatCurrency(hiringSim.monthlyCost, company.currency)}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Ventas extra p/ punto equilibrio</p>
               <p className="mt-1 font-mono text-xl font-bold text-[#1D4ED8]">{formatCurrency(hiringSim.breakEvenSales, company.currency)}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:col-span-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:col-span-2">
               <p className="text-xs text-slate-500">Utilidad estimada tras contratar (sin ventas adicionales)</p>
               <p className={`mt-1 font-mono text-2xl font-bold ${hiringSim.newProfit >= 0 ? 'text-slate-900' : 'text-red-700'}`}>
                 {formatCurrency(hiringSim.newProfit, company.currency)}
@@ -489,7 +489,7 @@ export function BusinessSimulatorView({
       {/* 3.4 INVENTARIO / COMPRAS */}
       {tab === 'inventario' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-6">
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-xs lg:col-span-6">
             <h3 className="font-display text-sm font-bold text-slate-900">Simulador de compras e inventario</h3>
             <div>
               <label className="font-medium text-slate-700">Producto</label>
@@ -513,12 +513,12 @@ export function BusinessSimulatorView({
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-6">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Inversión en caja requerida</p>
               <p className="mt-1 font-mono text-xl font-bold text-slate-900">{formatCurrency(inventorySim.investment, company.currency)}</p>
               <p className="mt-1 text-[11px] text-slate-400">Stock result.: {inventorySim.currentStock} → {inventorySim.resultingStock} uds.</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Utilidad bruta al vender el lote</p>
               <p className="mt-1 font-mono text-xl font-bold text-emerald-700">{formatCurrency(inventorySim.grossGain, company.currency)}</p>
               <p className="mt-1 text-[11px] text-slate-400">Venta total est.: {formatCurrency(inventorySim.expectedRevenue, company.currency)}</p>
@@ -530,7 +530,7 @@ export function BusinessSimulatorView({
       {/* 3.5 CRECIMIENTO */}
       {tab === 'crecimiento' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-6">
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-xs lg:col-span-6">
             <h3 className="font-display text-sm font-bold text-slate-900">Simulador de crecimiento</h3>
             <div>
               <div className="flex justify-between">
@@ -548,17 +548,17 @@ export function BusinessSimulatorView({
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-6">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Ingresos proyectados</p>
               <p className="mt-1 font-mono text-xl font-bold text-[#1D4ED8]">{formatCurrency(growthSim.projIncome, company.currency)}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Utilidad estimada (período)</p>
               <p className={`mt-1 font-mono text-xl font-bold ${growthSim.projProfit >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
                 {formatCurrency(growthSim.projProfit, company.currency)}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:col-span-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:col-span-2">
               <p className="text-xs text-slate-500">Proyección anualizada (12× ritmo simulado)</p>
               <p className="mt-1 font-mono text-2xl font-bold text-slate-900">{formatCurrency(growthSim.yearlyProfit, company.currency)}</p>
             </div>
@@ -568,7 +568,7 @@ export function BusinessSimulatorView({
 
       {/* 3.6 COMPARADOR */}
       {tab === 'comparador' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="font-display text-sm font-bold text-slate-900">Comparador de escenarios</h3>
           <div className="space-y-3">
             {comparisonRows.map((row) => (
@@ -622,12 +622,12 @@ export function BusinessSimulatorView({
       {tab === 'guardadas' && (
         <div className="space-y-3">
           {savedSimulations.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-xs text-slate-500">
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-xs text-slate-500">
               Aún no has guardado simulaciones. Configura un escenario y guárdalo abajo para consultarlo después.
             </div>
           ) : (
             savedSimulations.map((sim) => (
-              <div key={sim.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div key={sim.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-xs">
                 <div>
                   <p className="font-display text-sm font-bold text-slate-900">{sim.name}</p>
                   <p className="mt-0.5 text-slate-600">{sim.assumptionsSummary}</p>
@@ -658,19 +658,19 @@ export function BusinessSimulatorView({
         </div>
       )}
 
-      {/* Save scenario + AI What-If Assistant */}
+      {/* Save scenario + What-If Evaluation */}
       {tab !== 'guardadas' && (
         <div className="no-print grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <form onSubmit={handleSave} className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-5">
+          <form onSubmit={handleSave} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 text-xs lg:col-span-5">
             <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-slate-900">
-              <BookmarkPlus className="h-4 w-4 text-[#1D4ED8]" />
+              <BookmarkPlus className="h-4 w-4 text-slate-600" />
               Guardar esta simulación
             </h3>
             <p className="text-[11px] text-slate-500">Resumen activo: <strong>{activeScenario.label}</strong></p>
             <input
               value={simName}
               onChange={(e) => setSimName(e.target.value)}
-              placeholder="Nombre (ej. Subir café 10% en Q1)"
+              placeholder="Nombre (ej. Subir precio 10%)"
               className="w-full rounded-lg border border-slate-200 px-3 py-2"
             />
             <input
@@ -684,17 +684,17 @@ export function BusinessSimulatorView({
             </button>
           </form>
 
-          <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-7">
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 text-xs lg:col-span-7">
             <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-slate-900">
-              <Sparkles className="h-4 w-4 text-[#1D4ED8]" />
-              Asistente IA “¿Qué pasaría si…?”
+              <Lightbulb className="h-4 w-4 text-slate-600" />
+              Evaluación “¿Qué pasaría si…?”
             </h3>
             <div className="flex gap-2">
               <input
                 value={aiQuestion}
                 onChange={(e) => setAiQuestion(e.target.value)}
                 placeholder="Ej. ¿Qué riesgos ves al aplicar este cambio?"
-                className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 focus:border-[#1D4ED8] focus:outline-none"
               />
               <button
                 type="button"

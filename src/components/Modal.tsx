@@ -38,7 +38,7 @@ export function Modal({ open, title, subtitle, onClose, size = 'md', children }:
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`flex max-h-[90vh] w-full ${SIZE_CLASSES[size]} flex-col rounded-xl border border-slate-200 bg-white shadow-xl`}>
+      <div className={`flex max-h-[90vh] w-full ${SIZE_CLASSES[size]} flex-col rounded-xl border border-slate-200 bg-white shadow-lg`}>
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
           <div className="min-w-0">
             <h2 className="font-display text-base font-semibold text-slate-900">{title}</h2>

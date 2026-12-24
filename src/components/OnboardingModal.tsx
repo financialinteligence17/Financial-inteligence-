@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ImagePlus,
   ShieldCheck,
-  Sparkles,
   Store,
   Trash2,
   UserCheck,
@@ -115,56 +114,55 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
       aria-modal="true"
       aria-labelledby="onboarding-title"
     >
-      <div className="my-4 w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div className="my-4 w-full max-w-4xl overflow-hidden rounded-xl bg-white shadow-lg">
         <div className="grid lg:grid-cols-12">
           {/* Panel de bienvenida */}
           <div className="flex flex-col justify-between bg-[#0F1D32] p-6 text-white sm:p-8 lg:col-span-4">
             <div>
               <div className="mb-6 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1D4ED8] text-white shadow-lg">
-                  <Building2 className="h-6 w-6" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
+                  <Building2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-300">
+                  <p className="text-[11px] font-medium text-blue-200">
                     Bienvenido a
                   </p>
-                  <p className="text-sm font-bold tracking-wide text-white">
-                    FINANCIAL INTELLIGENCE
+                  <p className="text-sm font-semibold text-white">
+                    Financial Intelligence
                   </p>
                 </div>
               </div>
 
-              <h1 id="onboarding-title" className="text-2xl font-bold leading-tight text-white">
-                Crea tu empresa y empieza en un minuto
+              <h1 id="onboarding-title" className="text-xl font-semibold leading-snug text-white">
+                Configura tu negocio en un minuto
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                Configura los datos principales de tu negocio, tu sucursal y tu caja inicial para
-                empezar a vender, controlar inventario y recibir análisis desde el primer momento.
+                Escribe los datos principales de tu negocio, tu sucursal y tu saldo inicial para
+                empezar a vender y llevar tus cuentas en orden.
               </p>
 
-              <ul className="mt-6 space-y-3 text-xs text-slate-200">
+              <ul className="mt-6 space-y-2.5 text-xs text-slate-200">
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>Espacio aislado y listo para tu marca, logo y recibos.</span>
+                  <span>Espacio listo para tu nombre, logo y recibos de venta.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>Punto de venta con carrito instantáneo y código QR de encuesta.</span>
+                  <span>Punto de venta rápido e impresión ajustada a POS 58 mm.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>Inteligencia empresarial, predicción de ventas y simulador.</span>
+                  <span>Control de inventario, gastos, clientes y reportes diarios.</span>
                 </li>
               </ul>
             </div>
 
-            <div className="mt-8 rounded-xl border border-white/10 bg-white/5 p-3.5 text-xs text-slate-300">
+            <div className="mt-8 rounded-lg border border-white/10 bg-white/5 p-3.5 text-xs text-slate-300">
               <div className="flex items-start gap-2">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
                 <p>
-                  Tus datos se guardan de forma privada en este equipo y navegador. Puedes exportar
-                  o restaurar copias de seguridad JSON cuando quieras desde{' '}
-                  <span className="font-semibold text-white">Configuración</span>.
+                  Toda tu información queda guardada automáticamente en tu cuenta privada para que
+                  no se pierda al cerrar la aplicación.
                 </p>
               </div>
             </div>
@@ -245,7 +243,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ej: Tienda & Café La Estación"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                 />
               </div>
 
@@ -258,7 +256,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                   value={tradeId}
                   onChange={(e) => setTradeId(e.target.value)}
                   placeholder="Ej: ID-COM-001"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                 />
               </div>
 
@@ -271,7 +269,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="Ej: +57 300 000 0000"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                 />
               </div>
 
@@ -284,7 +282,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="contacto@tunegocio.com"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                 />
               </div>
 
@@ -295,7 +293,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="Ej: Calle 10 # 25-40"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                 />
               </div>
 
@@ -304,7 +302,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                 >
                   {CURRENCIES.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -321,7 +319,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
                   placeholder="Colombia"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                 />
               </div>
             </div>
@@ -342,7 +340,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                     value={branchName}
                     onChange={(e) => setBranchName(e.target.value)}
                     placeholder="Sucursal Principal"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
@@ -357,7 +355,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                     value={initialCashBalance}
                     onChange={(e) => setInitialCashBalance(e.target.value)}
                     placeholder="0"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                   />
                 </div>
               </div>
@@ -380,7 +378,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
                     placeholder="Ej: Laura Gómez"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                   />
                 </div>
                 <div>
@@ -393,7 +391,7 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
                     value={ownerEmail}
                     onChange={(e) => setOwnerEmail(e.target.value)}
                     placeholder="laura@tunegocio.com"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8]"
                   />
                 </div>
               </div>
@@ -403,9 +401,8 @@ export function OnboardingModal({ open, onCreateCompany }: OnboardingModalProps)
             <div className="flex flex-col items-stretch border-t border-slate-100 pt-4 sm:items-end">
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1E40AF] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/30"
               >
-                <Sparkles className="h-4 w-4" />
                 Crear mi empresa y empezar
               </button>
             </div>

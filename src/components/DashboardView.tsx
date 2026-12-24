@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BarChart3,
   Clock,
-  Info,
 } from 'lucide-react';
 import {
   Branch,
@@ -209,18 +208,18 @@ export function DashboardView({
   const maxPay = Math.max(1, ...metrics.paymentMethods.map((p) => p.amount));
   const maxBranch = Math.max(1, ...metrics.branchPerf.map((b) => b.total));
 
-  const kpiCards: Array<{
+  const primaryKpis: Array<{
     title: string;
     value: string;
     helper: string;
     target: ModuleId;
-    tone?: 'default' | 'positive' | 'negative' | 'warning';
+    tone?: 'default' | 'positive' | 'negative';
     restricted?: boolean;
   }> = [
     {
-      title: 'Ventas del día',
+      title: 'Ventas de hoy',
       value: formatCurrency(metrics.totalToday, company.currency),
-      helper: 'Ventas confirmadas hoy',
+      helper: 'Confirmadas hoy',
       target: 'sales',
     },
     {
@@ -232,96 +231,54 @@ export function DashboardView({
     {
       title: 'Dinero recibido',
       value: formatCurrency(metrics.moneyReceived, company.currency),
-      helper: 'Solo pagos confirmados',
+      helper: 'Pagos confirmados',
       target: 'income',
     },
     {
       title: 'Utilidad estimada',
       value: permissions.viewProfits ? formatCurrency(metrics.estimatedProfit, company.currency) : 'Restringido',
-      helper: 'Ingresos − costos − gastos',
+      helper: 'Ingresos menos costos y gastos',
       target: 'accounting',
       tone: permissions.viewProfits ? (metrics.estimatedProfit >= 0 ? 'positive' : 'negative') : 'default',
       restricted: !permissions.viewProfits,
     },
-    {
-      title: 'Ingresos',
-      value: formatCurrency(metrics.income, company.currency),
-      helper: bounds.label,
-      target: 'income',
-    },
-    {
-      title: 'Gastos',
-      value: formatCurrency(metrics.expenses, company.currency),
-      helper: bounds.label,
-      target: 'expenses',
-    },
+  ];
+
+  const secondaryKpis: Array<{
+    title: string;
+    value: string;
+    target: ModuleId;
+    tone?: 'default' | 'warning';
+    restricted?: boolean;
+  }> = [
+    { title: 'Ingresos', value: formatCurrency(metrics.income, company.currency), target: 'income' },
+    { title: 'Gastos', value: formatCurrency(metrics.expenses, company.currency), target: 'expenses' },
     {
       title: 'Costos',
       value: permissions.viewCosts ? formatCurrency(metrics.costs, company.currency) : 'Restringido',
-      helper: bounds.label,
       target: 'costs',
       restricted: !permissions.viewCosts,
     },
+    { title: 'Por cobrar', value: formatCurrency(metrics.cxc, company.currency), target: 'receivables' },
+    { title: 'Por pagar', value: formatCurrency(metrics.cxp, company.currency), target: 'payables' },
+    { title: 'Unidades vendidas', value: formatNumber(metrics.productsSold), target: 'statistics' },
     {
-      title: 'Cuentas por cobrar',
-      value: formatCurrency(metrics.cxc, company.currency),
-      helper: 'Saldos de clientes',
-      target: 'receivables',
-    },
-    {
-      title: 'Cuentas por pagar',
-      value: formatCurrency(metrics.cxp, company.currency),
-      helper: 'Saldos a proveedores',
-      target: 'payables',
-    },
-    {
-      title: 'Productos vendidos',
-      value: formatNumber(metrics.productsSold),
-      helper: `Unidades en ${bounds.label.toLowerCase()}`,
-      target: 'statistics',
-    },
-    {
-      title: 'Inventario bajo',
+      title: 'Stock bajo',
       value: formatNumber(metrics.lowStockProducts.length),
-      helper: 'En o bajo stock mínimo',
       target: 'inventory',
       tone: metrics.lowStockProducts.length > 0 ? 'warning' : 'default',
     },
-    {
-      title: 'Transacciones',
-      value: formatNumber(metrics.txCount),
-      helper: `Movimientos en ${bounds.label.toLowerCase()}`,
-      target: 'cash_flow',
-    },
+    { title: 'Movimientos', value: formatNumber(metrics.txCount), target: 'cash_flow' },
   ];
 
   return (
-    <div className="space-y-6">
-      {company.isDemoData && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-blue-900">
-          <div className="flex items-start gap-2.5">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
-            <p>
-              Estás visualizando el espacio de <strong>demostración</strong> con datos de ejemplo consistentes en COP.
-              Puedes crear una empresa limpia desde <strong>Configuración</strong> cuando quieras iniciar con datos reales.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('settings')}
-            className="font-semibold text-blue-700 hover:underline whitespace-nowrap shrink-0"
-          >
-            Ir a Configuración
-          </button>
-        </div>
-      )}
-
-      {/* Period Filter Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      {/* Period Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-semibold text-slate-900">Resumen empresarial</p>
+          <h1 className="font-display text-lg font-semibold text-slate-900">Resumen del negocio</h1>
           <p className="text-xs text-slate-500">
-            Período activo: {bounds.label} · Cálculos en tiempo real sin duplicación de pagos
+            Período activo: {bounds.label}
           </p>
         </div>
 
@@ -330,7 +287,7 @@ export function DashboardView({
             aria-label="Filtrar período"
             value={preset}
             onChange={(e) => setPreset(e.target.value as PeriodPreset)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#1D4ED8] focus:outline-none"
           >
             {PERIOD_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -345,62 +302,84 @@ export function DashboardView({
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-blue-600 focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#1D4ED8] focus:outline-none"
               />
               <span className="text-xs text-slate-400">a</span>
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-blue-600 focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#1D4ED8] focus:outline-none"
               />
             </>
           )}
         </div>
       </div>
 
-      {/* 12 Clickable KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {kpiCards.map((card) => (
+      {/* Primary 4 KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {primaryKpis.map((card) => (
           <button
             key={card.title}
             type="button"
             onClick={() => onNavigate(card.target)}
-            className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-blue-300 hover:bg-slate-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-slate-300 hover:bg-slate-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
           >
-            <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-500">{card.title}</span>
-              <ArrowRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">{card.title}</span>
             <p
-              className={`mt-2.5 font-mono text-2xl font-semibold tracking-tight tabular-nums ${
+              className={`mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums ${
                 card.restricted
-                  ? 'text-slate-400 text-lg'
+                  ? 'text-lg text-slate-400'
                   : card.tone === 'positive'
                   ? 'text-emerald-700'
                   : card.tone === 'negative'
                   ? 'text-red-700'
-                  : card.tone === 'warning'
-                  ? 'text-amber-700'
                   : 'text-slate-900'
               }`}
             >
               {card.value}
             </p>
-            <p className="mt-1.5 text-[11px] text-slate-500">{card.helper}</p>
+            <p className="mt-1 text-[11px] text-slate-500">{card.helper}</p>
           </button>
         ))}
       </div>
 
+      {/* Secondary 8 Metrics Strip — single flat bordered container with hairline dividers */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-4">
+          {secondaryKpis.map((item) => (
+            <button
+              key={item.title}
+              type="button"
+              onClick={() => onNavigate(item.target)}
+              className="flex flex-col items-start px-4 py-3.5 text-left transition-colors hover:bg-slate-50/70"
+            >
+              <span className="text-[11px] font-medium text-slate-500">{item.title}</span>
+              <span
+                className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
+                  item.restricted
+                    ? 'text-slate-400'
+                    : item.tone === 'warning'
+                    ? 'text-amber-700'
+                    : 'text-slate-900'
+                }`}
+              >
+                {item.value}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Charts Row */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
             <div>
               <h2 className="font-display text-sm font-semibold text-slate-900">
-                Ingresos vs. gastos y costos
+                Ingresos vs. salidas
               </h2>
-              <p className="text-xs text-slate-500">Distribución real del período {bounds.label.toLowerCase()}</p>
+              <p className="text-xs text-slate-500">{bounds.label}</p>
             </div>
             <div className="flex items-center gap-4 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
@@ -439,13 +418,13 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:col-span-4">
-          <div className="border-b border-slate-100 pb-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-4">
+          <div className="border-b border-slate-100 pb-3.5">
             <h2 className="font-display text-sm font-semibold text-slate-900">Métodos de pago</h2>
-            <p className="text-xs text-slate-500">Pagos confirmados en el período</p>
+            <p className="text-xs text-slate-500">Pagos confirmados</p>
           </div>
 
-          <div className="mt-5 space-y-4">
+          <div className="mt-4 space-y-3.5">
             {metrics.paymentMethods.length === 0 ? (
               <p className="py-8 text-center text-xs text-slate-500">Sin pagos registrados en este período.</p>
             ) : (
@@ -459,7 +438,7 @@ export function DashboardView({
                         {formatCurrency(pm.amount, company.currency)}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                       <div className="h-full rounded-full bg-[#0F1D32]" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
@@ -471,20 +450,20 @@ export function DashboardView({
       </div>
 
       {/* Bottom Operational Grids */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Top Products */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="font-display text-sm font-semibold text-slate-900">Productos más vendidos</h2>
             <button
               type="button"
               onClick={() => onNavigate('statistics')}
-              className="text-xs font-medium text-blue-700 hover:underline"
+              className="text-xs font-medium text-[#1D4ED8] hover:underline"
             >
               Ver más
             </button>
           </div>
-          <div className="mt-3 divide-y divide-slate-100">
+          <div className="mt-2 divide-y divide-slate-100">
             {metrics.topProducts.length === 0 ? (
               <p className="py-6 text-center text-xs text-slate-500">Aún no hay ventas en este rango.</p>
             ) : (
@@ -504,8 +483,8 @@ export function DashboardView({
         </div>
 
         {/* Branch Performance & Inventory Summary */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="font-display text-sm font-semibold text-slate-900">Rendimiento por sucursal</h2>
             <BarChart3 className="h-4 w-4 text-slate-400" />
           </div>
@@ -520,7 +499,7 @@ export function DashboardView({
                     {formatCurrency(b.total, company.currency)}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
                     className="h-full rounded-full bg-[#1D4ED8]"
                     style={{ width: `${Math.round((b.total / maxBranch) * 100)}%` }}
@@ -530,9 +509,9 @@ export function DashboardView({
             ))}
           </div>
 
-          <div className="mt-5 border-t border-slate-100 pt-4">
+          <div className="mt-5 border-t border-slate-100 pt-3.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">Valor estimado del inventario</span>
+              <span className="text-slate-500">Valor del inventario</span>
               <span className="font-mono font-semibold tabular-nums text-slate-900">
                 {permissions.viewCosts ? formatCurrency(metrics.inventoryValue, company.currency) : 'Restringido'}
               </span>
@@ -541,13 +520,13 @@ export function DashboardView({
         </div>
 
         {/* Alerts & Activity */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
-            <h2 className="font-display text-sm font-semibold text-slate-900">Alertas y actividad</h2>
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 className="font-display text-sm font-semibold text-slate-900">Pendientes y actividad</h2>
+            <AlertTriangle className="h-4 w-4 text-slate-400" />
           </div>
 
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-3 space-y-2">
             {pendingSalesCount > 0 && (
               <button
                 type="button"
@@ -556,7 +535,7 @@ export function DashboardView({
               >
                 <span className="flex items-center gap-2 font-medium text-slate-800">
                   <Clock className="h-3.5 w-3.5 text-amber-600" />
-                  {pendingSalesCount} venta(s) pendiente(s) en F3
+                  {pendingSalesCount} venta(s) pendiente(s)
                 </span>
                 <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
               </button>

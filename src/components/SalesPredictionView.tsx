@@ -111,13 +111,13 @@ export function SalesPredictionView({
   return (
     <div className="space-y-5">
       {/* Header & Horizon Picker */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
             <LineChart className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-display text-sm font-bold text-slate-900">SALES PREDICTION AI</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-900">Proyección de ventas</h2>
             <p className="text-xs text-slate-500">
               Estimaciones estadísticas basadas en tu historial comercial real ({activeSales.length} venta(s), {forecast.historyDays} días analizados).
             </p>
@@ -154,7 +154,7 @@ export function SalesPredictionView({
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs text-slate-500">Venta estimada ({horizonLabel})</p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#1D4ED8]">
             {formatCurrency(forecast.estimatedTotal, company.currency)}
@@ -164,7 +164,7 @@ export function SalesPredictionView({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs text-slate-500">Promedio diario histórico</p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900">
             {formatCurrency(forecast.dailyAverage, company.currency)}
@@ -180,7 +180,7 @@ export function SalesPredictionView({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs text-slate-500">Productos en alerta de stock</p>
           <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${riskCount > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
             {riskCount}
@@ -190,7 +190,7 @@ export function SalesPredictionView({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs text-slate-500">Nivel de confianza</p>
           <p className="mt-1 font-display text-xl font-bold text-slate-900">{forecast.confidence}</p>
           <p className="mt-1 text-[11px] text-slate-500">
@@ -203,7 +203,7 @@ export function SalesPredictionView({
 
       {/* Historical vs Forecast Chart */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-8">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-sm font-semibold text-slate-900">
@@ -274,7 +274,7 @@ export function SalesPredictionView({
         </div>
 
         {/* Weekday pattern */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-4">
           <h3 className="font-display text-sm font-semibold text-slate-900">Patrón por día de la semana</h3>
           <p className="text-[11px] text-slate-500">Distribución real de ventas históricas.</p>
           <div className="mt-4 space-y-2.5 text-xs">
@@ -297,7 +297,7 @@ export function SalesPredictionView({
       </div>
 
       {/* Product forecasts & reorder suggestions (read-only) */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
           <div>
             <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-slate-900">
@@ -387,7 +387,7 @@ export function SalesPredictionView({
       {/* Branch Forecasts */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {branchForecasts.map((bf) => (
-          <div key={bf.branchId} className="rounded-2xl border border-slate-200/90 bg-white p-4 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div key={bf.branchId} className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 font-display font-bold text-slate-900">
                 <Building2 className="h-4 w-4 text-slate-400" />

@@ -100,7 +100,7 @@ export function QrSurveysView({ company, branches, activeBranchId }: QrSurveysVi
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* QR generator */}
-        <div className="print-area rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-4">
+        <div className="print-area rounded-xl border border-slate-200 bg-white p-5 lg:col-span-4">
           <div className="flex items-center gap-2">
             <QrCode className="h-4 w-4 text-[#1D4ED8]" />
             <h2 className="font-display text-sm font-semibold text-slate-900">Código QR de encuesta</h2>
@@ -155,7 +155,7 @@ export function QrSurveysView({ company, branches, activeBranchId }: QrSurveysVi
 
         {/* Analytics & comments */}
         <div className="print-area space-y-4 lg:col-span-8">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-sm font-semibold text-slate-900">Estadísticas de satisfacción</h2>
@@ -202,7 +202,7 @@ export function QrSurveysView({ company, branches, activeBranchId }: QrSurveysVi
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h3 className="font-display text-sm font-semibold text-slate-900">Comentarios recibidos</h3>
             {filtered.length === 0 ? (
               <p className="mt-4 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">

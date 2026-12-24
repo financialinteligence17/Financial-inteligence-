@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Bot,
   Calculator,
   CheckCircle2,
   Circle,
   Compass,
+  Lightbulb,
+  MessageSquare,
   Send,
-  Sparkles,
   ThumbsDown,
   ThumbsUp,
   Trash2,
@@ -92,13 +92,13 @@ const ANALYSIS_STEPS: Array<{
   },
   {
     id: 'asistente',
-    title: '4. Asistente IA y Evaluador de productos',
+    title: '4. Evaluador de productos y consultas',
     module: 'analysis_ai',
-    where: 'ANÁLISIS → Asistente IA y Guía',
+    where: 'Análisis → Asistente y guía',
     howTo: [
       'En "Evaluador de producto", ingresa costo, precio de venta y unidades diarias.',
       'Revisa la utilidad proyectada a 1 día, 5 días, 1 semana, 1 mes y 1 año.',
-      'Pulsa "Analizar ventajas y desventajas con IA" o usa el "Chat IA" para preguntar de todo.',
+      'Pulsa "Analizar ventajas y desventajas" o usa "Consultas" para preguntar con tus propias palabras.',
     ],
     outcome: 'Validas si un nuevo producto o idea vale la pena antes de invertir.',
   },
@@ -287,9 +287,9 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
         }),
       });
       const data = await res.json();
-      setEvalAiReply(res.ok ? data.answer : data.error || 'No se pudo consultar la IA.');
+      setEvalAiReply(res.ok ? data.answer : data.error || 'No se pudo completar la evaluación.');
     } catch {
-      setEvalAiReply('Sin conexión con el servidor de IA.');
+      setEvalAiReply('Sin conexión en este momento.');
     } finally {
       setEvalAiLoading(false);
     }
@@ -328,7 +328,7 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
     } catch {
       setChatMessages((prev) => [
         ...prev,
-        { id: `a_${Date.now()}`, role: 'assistant', text: 'No se pudo conectar con el servidor de IA.', isError: true },
+        { id: `a_${Date.now()}`, role: 'assistant', text: 'No se pudo conectar en este momento.', isError: true },
       ]);
     } finally {
       setChatLoading(false);
@@ -340,15 +340,15 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#1D4ED8]">
-            <Bot className="h-5 w-5" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+            <Compass className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-display text-sm font-bold text-slate-900">Asistente IA, Evaluador de Productos y Guía</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-900">Evaluador de productos y guía</h2>
             <p className="text-xs text-slate-500">
-              Calcula utilidades a 1 día, 5 días, 1 semana, 1 mes y 1 año, pregunta de todo y sigue la guía paso a paso.
+              Calcula utilidades a 1 día, 5 días, 1 semana, 1 mes y 1 año, y sigue la guía paso a paso.
             </p>
           </div>
         </div>
@@ -356,7 +356,7 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
         <div className="flex flex-wrap gap-1.5 text-xs font-medium">
           {[
             { id: 'evaluador' as const, label: 'Evaluador de producto', icon: Calculator },
-            { id: 'chat' as const, label: 'Chat IA (pregunta de todo)', icon: Sparkles },
+            { id: 'chat' as const, label: 'Consultas', icon: MessageSquare },
             { id: 'guia' as const, label: `Guía paso a paso (${doneSteps.length}/${ANALYSIS_STEPS.length})`, icon: Compass },
           ].map((t) => {
             const Icon = t.icon;
@@ -381,7 +381,7 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
       {tab === 'evaluador' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="space-y-3.5 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-5">
+            <div className="space-y-3.5 rounded-xl border border-slate-200 bg-white p-5 text-xs lg:col-span-5">
               <h3 className="font-display text-sm font-bold text-slate-900">¿Qué producto quieres probar?</h3>
               <div>
                 <label className="font-medium text-slate-700">Nombre del producto o idea</label>
@@ -437,8 +437,8 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
                 onClick={askProductAi}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
               >
-                <Sparkles className="h-4 w-4" />
-                {evalAiLoading ? 'Analizando con IA...' : 'Analizar ventajas y desventajas con IA'}
+                <Lightbulb className="h-4 w-4" />
+                {evalAiLoading ? 'Analizando...' : 'Analizar ventajas y desventajas'}
               </button>
             </div>
 
@@ -447,8 +447,8 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
                 {metrics.horizons.map((h) => (
                   <div
                     key={h.key}
-                    className={`rounded-2xl border p-3.5 text-xs shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${
-                      h.key === '30d' || h.key === '365d' ? 'border-blue-200 bg-blue-50/40' : 'border-slate-200/90 bg-white'
+                    className={`rounded-xl border p-3.5 text-xs ${
+                      h.key === '30d' || h.key === '365d' ? 'border-blue-200 bg-blue-50/40' : 'border-slate-200 bg-white'
                     }`}
                   >
                     <p className="font-semibold text-slate-700">{h.label}</p>
@@ -460,7 +460,7 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
                 ))}
               </div>
 
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="rounded-xl border border-slate-200 bg-white p-5">
                 <h3 className="font-display text-sm font-semibold text-slate-900">Utilidad proyectada acumulada</h3>
                 <div className="mt-4 space-y-2.5 text-xs">
                   {metrics.horizons.map((h) => (
@@ -481,7 +481,7 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs">
                   <h4 className="flex items-center gap-1.5 font-display font-bold text-emerald-900">
                     <ThumbsUp className="h-4 w-4 text-emerald-700" /> Ventajas detectadas
                   </h4>
@@ -489,7 +489,7 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
                     {metrics.pros.map((p, i) => <li key={i}>• {p}</li>)}
                   </ul>
                 </div>
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 text-xs">
+                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 text-xs">
                   <h4 className="flex items-center gap-1.5 font-display font-bold text-amber-900">
                     <ThumbsDown className="h-4 w-4 text-amber-700" /> Desventajas / qué revisar
                   </h4>
@@ -502,9 +502,9 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
           </div>
 
           {evalAiReply && (
-            <div className="rounded-2xl border border-blue-200 bg-white p-5 text-xs leading-relaxed text-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-              <p className="mb-2 flex items-center gap-1.5 font-display text-sm font-bold text-[#1D4ED8]">
-                <Sparkles className="h-4 w-4" /> Opinión estratégica de la IA
+            <div className="rounded-xl border border-slate-200 bg-white p-5 text-xs leading-relaxed text-slate-800">
+              <p className="mb-2 flex items-center gap-1.5 font-display text-sm font-semibold text-slate-900">
+                <Lightbulb className="h-4 w-4 text-slate-500" /> Recomendación del análisis
               </p>
               <div className="whitespace-pre-wrap">{evalAiReply}</div>
             </div>
@@ -527,7 +527,7 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
               </button>
             ))}
           </div>
-          <div className="flex min-h-[380px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex min-h-[380px] flex-col justify-between rounded-xl border border-slate-200 bg-white">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
               <p className="text-xs font-semibold text-slate-700">Asesor abierto ({company.name})</p>
               {chatMessages.length > 0 && (
@@ -539,8 +539,8 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
             <div className="flex-1 space-y-3 overflow-y-auto p-5">
               {chatMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <Bot className="h-8 w-8 text-[#1D4ED8]" />
-                  <p className="mt-2 font-display text-sm font-bold text-slate-900">Pregúntame lo que necesites</p>
+                  <MessageSquare className="h-6 w-6 text-slate-400" />
+                  <p className="mt-2 font-display text-sm font-semibold text-slate-900">Escribe tu pregunta</p>
                 </div>
               ) : (
                 chatMessages.map((m) => (
@@ -574,7 +574,7 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
 
       {tab === 'guia' && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-sm font-bold text-slate-900">Ruta paso a paso de la sección ANÁLISIS</h3>
               <span className="font-mono text-xs font-bold text-[#1D4ED8]">{progressPct}% completado</span>
@@ -589,8 +589,8 @@ Dime claramente: 1) ¿Vale la pena implementarlo? 2) Ventajas principales. 3) De
               return (
                 <div
                   key={step.id}
-                  className={`flex flex-col justify-between rounded-2xl border p-5 text-xs ${
-                    checked ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]'
+                  className={`flex flex-col justify-between rounded-xl border p-5 text-xs ${
+                    checked ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'
                   }`}
                 >
                   <div>

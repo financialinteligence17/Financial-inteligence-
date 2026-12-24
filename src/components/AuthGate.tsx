@@ -123,17 +123,17 @@ export function AuthGate() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-4 sm:p-6">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-4 sm:p-6">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white">
-            <Cloud className="h-6 w-6" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0F1D32] text-white">
+            <Cloud className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="font-display text-lg font-bold text-slate-900">
-              FINANCIAL INTELLIGENCE
+            <h1 className="font-display text-base font-semibold text-slate-900">
+              Financial Intelligence
             </h1>
-            <p className="text-sm text-slate-500">Acceso del propietario en la nube</p>
+            <p className="text-xs text-slate-500">Acceso del propietario</p>
           </div>
         </div>
 
@@ -190,13 +190,13 @@ export function AuthGate() {
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
                 placeholder="Ej. Carlos Pérez"
-                className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-3 text-base text-slate-900 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-100"
+                className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="owner-password" className="block text-sm font-semibold text-slate-800">
+            <label htmlFor="owner-password" className="block text-sm font-medium text-slate-800">
               {mode === 'register' ? 'Crea una contraseña' : 'Contraseña'}
             </label>
             <div className="relative mt-1.5">
@@ -210,13 +210,13 @@ export function AuthGate() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mínimo 6 letras o números"
-                className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-11 text-base text-slate-900 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-100"
+                className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-11 text-sm text-slate-900 focus:border-[#1D4ED8] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -225,7 +225,7 @@ export function AuthGate() {
 
           {mode === 'register' && (
             <div>
-              <label htmlFor="owner-password-confirm" className="block text-sm font-semibold text-slate-800">
+              <label htmlFor="owner-password-confirm" className="block text-sm font-medium text-slate-800">
                 Repite la contraseña
               </label>
               <div className="relative mt-1.5">
@@ -239,14 +239,14 @@ export function AuthGate() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Escríbela igual que arriba"
-                  className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-3 text-base text-slate-900 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
           {error && (
-            <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">
+            <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
               <p>{error}</p>
               {showProviderHint && (
                 <a
@@ -264,7 +264,7 @@ export function AuthGate() {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-4 py-3.5 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#1E40AF] disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-60"
           >
             {mode === 'register' ? <UserPlus className="h-5 w-5" /> : <LogIn className="h-5 w-5" />}
             {loading

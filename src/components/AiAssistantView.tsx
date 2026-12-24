@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Send, Sparkles, Trash2 } from 'lucide-react';
+import { MessageSquare, Send, Trash2 } from 'lucide-react';
 import {
   Account,
   AiConversationMessage,
@@ -192,7 +192,7 @@ export function AiAssistantView({
       onAppendMessage({
         id: createId('msg'),
         role: 'assistant',
-        text: 'No se pudo conectar con el servidor de IA. Verifica tu conexión a internet.',
+        text: 'No se pudo conectar en este momento. Verifica tu conexión a internet.',
         periodLabel: bounds.label,
         createdAt: new Date().toISOString(),
         isError: true,
@@ -206,7 +206,7 @@ export function AiAssistantView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <div>
-          <p className="text-sm font-semibold text-slate-900">Asistente empresarial con datos reales (F5)</p>
+          <p className="text-sm font-semibold text-slate-900">Consultas del negocio</p>
           <p className="text-xs text-slate-500">
             Consultando como <strong>{ROLE_LABELS[activeUser.role]}</strong> · Solo accede a módulos autorizados y nunca modifica registros.
           </p>
@@ -216,7 +216,7 @@ export function AiAssistantView({
           <select
             value={preset}
             onChange={(e) => setPreset(e.target.value as PeriodPreset)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700"
           >
             <option value="today">Hoy</option>
             <option value="this_week">Esta semana</option>
@@ -257,12 +257,12 @@ export function AiAssistantView({
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-14 text-center">
-              <Sparkles className="h-7 w-7 text-[#1D4ED8]" />
+              <MessageSquare className="h-6 w-6 text-slate-400" />
               <p className="mt-3 font-display text-sm font-semibold text-slate-900">
-                Pregunta sobre las finanzas y operación de {company.name}
+                Pregunta sobre las ventas y cuentas de {company.name}
               </p>
               <p className="mt-1 max-w-md text-xs text-slate-500">
-                El análisis se ejecuta en el servidor con las cifras reales del período seleccionado y respetando los permisos de tu rol.
+                Las respuestas usan los datos reales del período seleccionado y respetan los permisos de tu usuario.
               </p>
             </div>
           ) : (

@@ -433,9 +433,9 @@ export const MODULE_DESCRIPTIONS: Record<ModuleId, ModuleDescription> = {
     steps: [
       'Elige "Evaluador de producto" para poner a cuánto comprarías y venderías algo.',
       'Escribe cuántas unidades crees vender por día y mira tu ganancia.',
-      'Si tienes dudas, pasa a "Chat IA" y escribe tu pregunta en tus propias palabras.',
+      'Si tienes dudas, pasa a "Consultas" y escribe tu pregunta en tus propias palabras.',
     ],
-    tip: 'Para que el chat responda en tu sitio publicado, debe estar configurada la clave de IA en Render.',
+    tip: 'Usa este espacio para evaluar nuevas ideas antes de gastar dinero en mercancía o ingredientes.',
   },
   ai: {
     summary: 'Es un chat donde puedes escribir preguntas normales sobre tu negocio (por ejemplo: "¿Cuánto vendí este mes?") y te responde con tus números.',

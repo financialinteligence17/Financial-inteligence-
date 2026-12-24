@@ -11,13 +11,13 @@ import {
   Globe,
   Home,
   Layers,
+  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Receipt,
   Settings,
   ShoppingBag,
   ShoppingCart,
-  Sparkles,
   Tag,
   TrendingDown,
   TrendingUp,
@@ -32,8 +32,8 @@ import {
   Scale,
   Banknote,
   Activity,
-  Bot,
-  BrainCircuit,
+  BarChart2,
+  Compass,
   LineChart,
   SlidersHorizontal,
   Award,
@@ -63,20 +63,20 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export function getNavGroups(counts: { pendingSales: number; webOrders: number; lowStock: number }): NavGroup[] {
+export function getNavGroups(_counts: { pendingSales: number; webOrders: number; lowStock: number }): NavGroup[] {
   return [
     {
-      title: 'OPERACIÓN',
+      title: 'Operación',
       items: [
         { id: 'dashboard', label: 'Inicio', icon: Home },
         { id: 'sales', label: 'Ventas', icon: Receipt },
         { id: 'pending_sales', label: 'Ventas pendientes', icon: Clock },
         { id: 'web_orders', label: 'Pedidos web', icon: Globe },
-        { id: 'quotations', label: 'Cotizaciones PDF', icon: FileText },
+        { id: 'quotations', label: 'Cotizaciones', icon: FileText },
       ],
     },
     {
-      title: 'PUNTO DE VENTA',
+      title: 'Punto de venta',
       items: [
         { id: 'pos', label: 'Punto de venta', icon: ShoppingCart },
         { id: 'products', label: 'Productos', icon: ShoppingBag },
@@ -90,9 +90,9 @@ export function getNavGroups(counts: { pendingSales: number; webOrders: number; 
       ],
     },
     {
-      title: 'FINANZAS',
+      title: 'Finanzas',
       items: [
-        { id: 'accounting', label: 'Contabilidad administrativa', icon: BookOpen },
+        { id: 'accounting', label: 'Contabilidad', icon: BookOpen },
         { id: 'finance', label: 'Finanzas', icon: Calculator },
         { id: 'accounts', label: 'Cuentas', icon: Wallet },
         { id: 'income', label: 'Ingresos', icon: TrendingUp },
@@ -106,26 +106,26 @@ export function getNavGroups(counts: { pendingSales: number; webOrders: number; 
       ],
     },
     {
-      title: 'ORGANIZACIÓN',
+      title: 'Organización',
       items: [
-        { id: 'customers', label: 'Clientes y fidelización', icon: Users },
-        { id: 'crm', label: 'CRM comercial', icon: Handshake },
+        { id: 'customers', label: 'Clientes', icon: Users },
+        { id: 'crm', label: 'Seguimiento comercial', icon: Handshake },
         { id: 'branches', label: 'Sucursales', icon: Building2 },
         { id: 'branch_comparison', label: 'Comparar sucursales', icon: GitCompare },
-        { id: 'users', label: 'Usuarios e integrantes', icon: UserCheck },
+        { id: 'users', label: 'Usuarios', icon: UserCheck },
         { id: 'employees', label: 'Empleados', icon: Users },
-        { id: 'staff_performance', label: 'Rendimiento personal', icon: Award },
+        { id: 'staff_performance', label: 'Rendimiento del equipo', icon: Award },
         { id: 'tasks', label: 'Tareas y actividades', icon: CheckSquare },
       ],
     },
     {
-      title: 'ANÁLISIS',
+      title: 'Análisis',
       items: [
-        { id: 'analysis_ai', label: 'Asistente IA y Guía', icon: Bot },
-        { id: 'business_intelligence', label: 'Inteligencia empresarial', icon: BrainCircuit },
-        { id: 'sales_prediction', label: 'Predicción de ventas', icon: LineChart },
-        { id: 'business_simulator', label: 'Simulador empresarial', icon: SlidersHorizontal },
-        { id: 'profitability', label: 'Rentabilidad productos', icon: Percent },
+        { id: 'analysis_ai', label: 'Asistente y guía', icon: Compass },
+        { id: 'business_intelligence', label: 'Inteligencia del negocio', icon: BarChart2 },
+        { id: 'sales_prediction', label: 'Proyección de ventas', icon: LineChart },
+        { id: 'business_simulator', label: 'Simulador de escenarios', icon: SlidersHorizontal },
+        { id: 'profitability', label: 'Rentabilidad por producto', icon: Percent },
         { id: 'business_goals', label: 'Objetivos y metas', icon: Target },
         { id: 'qr_surveys', label: 'Encuestas QR', icon: QrCode },
         { id: 'reports', label: 'Reportes', icon: FileBarChart2 },
@@ -133,12 +133,12 @@ export function getNavGroups(counts: { pendingSales: number; webOrders: number; 
       ],
     },
     {
-      title: 'SISTEMA',
+      title: 'Sistema',
       items: [
         { id: 'automations', label: 'Automatizaciones', icon: Zap },
         { id: 'audit_backups', label: 'Auditoría y respaldos', icon: ShieldCheck },
-        { id: 'ai', label: 'Inteligencia artificial', icon: Sparkles },
-        { id: 'integrations', label: 'Integraciones web', icon: Webhook },
+        { id: 'ai', label: 'Consultas del negocio', icon: MessageSquare },
+        { id: 'integrations', label: 'Conexiones web', icon: Webhook },
         { id: 'settings', label: 'Configuración', icon: Settings },
       ],
     },
@@ -148,7 +148,7 @@ export function getNavGroups(counts: { pendingSales: number; webOrders: number; 
 export const MODULE_TITLES: Record<ModuleId, string> = {
   dashboard: 'Inicio',
   sales: 'Ventas',
-  pending_sales: 'Ventas pendientes (F3)',
+  pending_sales: 'Ventas pendientes',
   web_orders: 'Pedidos web',
   pos: 'Punto de venta',
   products: 'Productos',
@@ -171,26 +171,26 @@ export const MODULE_TITLES: Record<ModuleId, string> = {
   customers: 'Clientes',
   branches: 'Sucursales',
   users: 'Usuarios e integrantes',
-  employees: 'Empleados y gastos asociados',
+  employees: 'Empleados',
   reports: 'Reportes',
-  statistics: 'Estadísticas (F4)',
-  business_intelligence: 'BUSINESS INTELLIGENCE',
-  sales_prediction: 'SALES PREDICTION AI',
-  business_simulator: 'BUSINESS SIMULATOR AI',
-  analysis_ai: 'Asistente IA, Evaluador y Guía',
-  ai: 'Inteligencia artificial (F5)',
-  integrations: 'Integraciones web (F6)',
+  statistics: 'Estadísticas',
+  business_intelligence: 'Inteligencia del negocio',
+  sales_prediction: 'Proyección de ventas',
+  business_simulator: 'Simulador de escenarios',
+  analysis_ai: 'Asistente y guía',
+  ai: 'Consultas del negocio',
+  integrations: 'Conexiones web',
   settings: 'Configuración',
   qr_surveys: 'Encuestas QR',
   audit_backups: 'Auditoría y respaldos',
   branch_comparison: 'Comparación de sucursales',
-  automations: 'Automatizaciones empresariales',
+  automations: 'Automatizaciones',
   profitability: 'Rentabilidad por producto',
-  budgets: 'Presupuestos inteligentes',
-  staff_performance: 'Rendimiento de empleados',
+  budgets: 'Presupuestos',
+  staff_performance: 'Rendimiento del equipo',
   tasks: 'Tareas y actividades',
-  crm: 'CRM comercial',
-  quotations: 'Cotizaciones y propuestas PDF',
+  crm: 'Seguimiento comercial',
+  quotations: 'Cotizaciones y propuestas',
   financial_calendar: 'Calendario financiero',
   business_goals: 'Objetivos y metas',
 };
@@ -245,8 +245,8 @@ export function Sidebar({
               className="h-8 w-8 shrink-0 rounded-lg bg-white/10 object-cover"
             />
             {!isNarrow && (
-              <span className="font-display text-xs font-bold tracking-wide text-white whitespace-nowrap">
-                FINANCIAL INTELLIGENCE
+              <span className="font-display text-[13px] font-semibold tracking-tight text-white whitespace-nowrap">
+                Financial Intelligence
               </span>
             )}
           </button>
@@ -271,7 +271,7 @@ export function Sidebar({
           {groups.map((group) => (
             <div key={group.title}>
               {!isNarrow && (
-                <div className="mb-1.5 px-2.5 text-[10px] font-semibold tracking-wider text-slate-400">
+                <div className="mb-1.5 px-2.5 text-[11px] font-medium text-slate-400">
                   {group.title}
                 </div>
               )}
@@ -289,7 +289,7 @@ export function Sidebar({
                         isNarrow ? 'justify-center' : 'justify-between gap-2'
                       } ${
                         active
-                          ? 'bg-[#1D4ED8] text-white shadow-sm'
+                          ? 'bg-[#1D4ED8] text-white'
                           : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
                       }`}
                     >
@@ -359,7 +359,7 @@ export function Sidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 h-full w-[264px] max-w-[85vw] shadow-2xl">
+          <aside className="relative z-10 h-full w-[264px] max-w-[85vw] shadow-lg">
             {renderContent(true)}
           </aside>
         </div>

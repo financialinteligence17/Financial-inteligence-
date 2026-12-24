@@ -86,7 +86,7 @@ export function AuditBackupsView({
       </div>
 
       {tab === 'audit' ? (
-        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
           <div className="rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-[11px] text-blue-900">
             Registro protegido de solo lectura: los usuarios no pueden editar ni borrar entradas del historial desde la aplicación.
           </div>
@@ -162,7 +162,7 @@ export function AuditBackupsView({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-display text-sm font-semibold text-slate-900">Crear y verificar respaldo</h2>
             <p className="mt-1 text-xs text-slate-500">
               Cada copia se verifica en JSON antes de marcarse como <strong>Verificado</strong>. Se conservan las últimas 8 copias en este equipo.
@@ -214,7 +214,7 @@ export function AuditBackupsView({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h3 className="font-display text-sm font-semibold text-slate-900">Historial de respaldos</h3>
             <div className="mt-3 divide-y divide-slate-100">
               {backupHistory.length === 0 ? (

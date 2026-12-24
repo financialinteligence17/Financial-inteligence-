@@ -65,9 +65,9 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-6">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-medium text-slate-700 shadow-sm">
-          <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" />
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-6">
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-medium text-slate-700">
+          <Loader2 className="h-4 w-4 animate-spin text-[#1D4ED8]" />
           <span>Cargando tu cuenta...</span>
         </div>
       </div>
@@ -110,10 +110,10 @@ function AuthenticatedApp({ cloudUser }: { cloudUser: User }) {
 
   if (!store.cloudReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-6">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-medium text-slate-700 shadow-sm">
-          <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" />
-          <span>Cargando tus productos y ventas desde la nube...</span>
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-6">
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-medium text-slate-700">
+          <Loader2 className="h-4 w-4 animate-spin text-[#1D4ED8]" />
+          <span>Cargando tus productos y ventas...</span>
         </div>
       </div>
     );

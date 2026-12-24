@@ -146,7 +146,7 @@ export function SettingsView({
   return (
     <div className="space-y-6">
       {/* Multi-company spaces */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h2 className="font-display text-sm font-semibold text-slate-900">Empresas (arquitectura multiempresa)</h2>
@@ -199,7 +199,7 @@ export function SettingsView({
           e.preventDefault();
           onUpdateCompany({ name, tradeId, address, phone, email, currency, receiptFooter, allowNegativeStock, logoUrl });
         }}
-        className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+        className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 text-xs"
       >
         <h2 className="font-display text-sm font-semibold text-slate-900">Configuración e imagen del negocio activo</h2>
 
@@ -309,7 +309,7 @@ export function SettingsView({
 
       {/* Backup, PWA & Desktop Status */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 text-xs">
           <h2 className="font-display text-sm font-semibold text-slate-900">Respaldo y portabilidad local</h2>
           <p className="mt-1 text-slate-500">
             Tus datos (ventas, inventario, imágenes, clientes, simulaciones y configuración) se guardan directamente en este navegador de forma rápida y privada, sin depender de bases de datos externas. Puedes descargar un respaldo JSON en cualquier momento o importarlo en otro equipo.
@@ -350,7 +350,7 @@ export function SettingsView({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 text-xs shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <MonitorDown className="h-4 w-4 text-[#1D4ED8]" />

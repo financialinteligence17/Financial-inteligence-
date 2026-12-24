@@ -9,10 +9,15 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #f4f6f9;
+    background-color: #f7f8fa;
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: #dbeafe;
+    color: #0f172a;
   }
 
   h1,

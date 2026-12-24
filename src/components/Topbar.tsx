@@ -87,9 +87,9 @@ export function Topbar({
                   <span className="mx-1.5" aria-hidden="true">
                     ·
                   </span>
-                  <span className="inline-flex items-center gap-1 font-medium text-[#1D4ED8]">
+                  <span className="inline-flex items-center gap-1 text-slate-500">
                     <Loader2 className="h-3 w-3 animate-spin" />
-                    Guardando en la nube...
+                    Guardando...
                   </span>
                 </>
               )}
@@ -98,9 +98,9 @@ export function Topbar({
                   <span className="mx-1.5" aria-hidden="true">
                     ·
                   </span>
-                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
-                    <Cloud className="h-3 w-3" />
-                    Guardado en la nube
+                  <span className="inline-flex items-center gap-1 text-slate-500">
+                    <Cloud className="h-3 w-3 text-emerald-600" />
+                    Guardado
                   </span>
                 </>
               )}
@@ -125,7 +125,7 @@ export function Topbar({
               aria-label="Empresa activa"
               value={activeCompany.id}
               onChange={(e) => onSelectCompany(e.target.value)}
-              className="hidden max-w-[170px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none md:block"
+              className="hidden max-w-[170px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#1D4ED8] focus:outline-none md:block"
             >
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -139,7 +139,7 @@ export function Topbar({
             aria-label="Sucursal activa"
             value={activeBranchId}
             onChange={(e) => onSelectBranch(e.target.value)}
-            className="hidden max-w-[155px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:block"
+            className="hidden max-w-[155px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#1D4ED8] focus:outline-none sm:block"
           >
             <option value="all">Todas las sucursales</option>
             {branches.map((b) => (
@@ -153,7 +153,7 @@ export function Topbar({
             aria-label="Usuario y rol activo"
             value={activeUser.id}
             onChange={(e) => onSelectUser(e.target.value)}
-            className="hidden max-w-[185px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none xl:block"
+            className="hidden max-w-[185px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#1D4ED8] focus:outline-none xl:block"
           >
             {users.map((u) => (
               <option key={u.id} value={u.id}>
@@ -187,10 +187,10 @@ export function Topbar({
             <button
               type="button"
               onClick={onGoToPos}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1 whitespace-nowrap shrink-0"
             >
               <ShoppingCart className="h-3.5 w-3.5" />
-              <span>Abrir POS</span>
+              <span>Vender</span>
             </button>
           )}
 
@@ -211,9 +211,9 @@ export function Topbar({
 
       {showIosGuide && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-lg">
             <h2 className="font-display text-base font-semibold text-slate-900">
-              Instalar FINANCIAL INTELLIGENCE
+              Instalar Financial Intelligence
             </h2>
             <p className="mt-2 text-sm text-slate-600">
               1. Toca el botón <strong>Compartir</strong> en Safari.
